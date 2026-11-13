@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ZeroKey",
+  "version": "0.2.0",
+  "identifier": "io.zerokey.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "ZeroKey",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 420,
+        "minHeight": 650
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb",
+      "rpm"
+    ],
+    "shortDescription": "Configuración local sin telemetría para teclados mecánicos",
+    "category": "Utility",
+    "linux": {
+      "rpm": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-zerokey.rules": "../linux/70-zerokey.rules"
+        },
+        "postInstallScript": "../linux/postinstall.sh",
+        "postRemoveScript": "../linux/postremove.sh"
+      }
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ]
+  }
+}
