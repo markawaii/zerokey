@@ -1,6 +1,23 @@
 fn main() {
-    match zerokey::Keyboard::open().and_then(|k|k.settings()) {
-        Ok(settings)=>println!("{}",serde_json::to_string_pretty(&settings).unwrap()),
-        Err(error)=>{eprintln!("{error}");std::process::exit(1);}
+    println!("=== ZEROKEY HARDWARE PROBE ===");
+    match zerokey::Keyboard::list() {
+        Ok(list) => {
+            println!("Detected {} supported device(s):", list.len());
+            for dev in &list {
+                println!("  -> {dev:?}");
+            }
+        }
+        Err(e) => println!("Error listing devices: {e}"),
+    }
+
+    match zerokey::Keyboard::open() {
+        Ok(kb) => {
+            println!("Opened active keyboard: {} ({})", kb.spec.name, kb.uid);
+            match kb.settings() {
+                Ok(s) => println!("Settings: {s:?}"),
+                Err(e) => println!("Settings error: {e}"),
+            }
+        }
+        Err(e) => println!("Open error: {e}"),
     }
 }

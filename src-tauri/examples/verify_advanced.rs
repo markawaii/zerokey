@@ -1,12 +1,17 @@
 use zerokey::{Keyboard,advanced::MacroEvent};
 use std::{path::Path,fs::OpenOptions,io::Write};
-use std::os::unix::fs::OpenOptionsExt;
 
 fn main()->Result<(),String>{
     let keyboard=Keyboard::open()?;
     let snapshot=keyboard.snapshot()?;
     let path=Path::new("/home/ignacio/Documents/Codex/2026-11-13/teng/outputs/respaldo-antes-pruebas-0.2.json");
-    let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).map_err(|e|e.to_string())?;
+    let mut opts=OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)] {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file=opts.open(path).map_err(|e|e.to_string())?;
     file.write_all(&serde_json::to_vec_pretty(&snapshot).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;file.sync_all().map_err(|e|e.to_string())?;
     let profile=snapshot.settings.profile;
     let original=&snapshot.keys[profile as usize];
