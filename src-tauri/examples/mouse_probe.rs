@@ -8,7 +8,13 @@ fn main() -> Result<(), String> {
     println!("Supported mice: {}", discovery.devices.len());
     for device in discovery.devices {
         let state = zerokey::mouse::read(&device.identity)?;
-        println!("{}: {} profiles", device.name, state.profiles.len());
+        println!(
+            "{}: {} profiles; connection={}; battery={:?}",
+            device.name,
+            state.profiles.len(),
+            device.transport,
+            state.battery
+        );
         for profile in &state.profiles {
             println!(
                 "Profile {}: active={}, disabled={}, rate={} Hz, DPI levels={}, buttons={}",

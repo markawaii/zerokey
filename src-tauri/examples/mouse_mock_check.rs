@@ -47,12 +47,39 @@ fn main() -> Result<(), String> {
         },
     ] {
         let applied = mouse::apply(&device.identity, change, &root, false)?;
+        assert_ne!(
+            serde_json::to_value(&baseline.profiles).unwrap(),
+            serde_json::to_value(&applied.state.profiles).unwrap()
+        );
+        assert!(std::path::Path::new(&applied.backup).is_file());
         mouse::apply(&device.identity, applied.inverse, &root, true)?;
     }
+    let enabled = mouse::apply(
+        &device.identity,
+        MouseChange::Enabled {
+            profile: 1,
+            enabled: true,
+        },
+        &root,
+        false,
+    )?;
+    let activated = mouse::apply(
+        &device.identity,
+        MouseChange::ActiveProfile { profile: 1 },
+        &root,
+        false,
+    )?;
+    assert!(activated
+        .state
+        .profiles
+        .iter()
+        .any(|p| p.index == 1 && p.active));
+    mouse::apply(&device.identity, activated.inverse, &root, true)?;
+    mouse::apply(&device.identity, enabled.inverse, &root, true)?;
     let restored = mouse::read(&device.identity)?;
     assert_eq!(
-        serde_json::to_value(&baseline).unwrap(),
-        serde_json::to_value(&restored).unwrap()
+        serde_json::to_value(&baseline.profiles).unwrap(),
+        serde_json::to_value(&restored.profiles).unwrap()
     );
     let conn = dbus::blocking::Connection::new_system().map_err(|e| e.to_string())?;
     let _: () = conn
@@ -75,14 +102,38 @@ fn main() -> Result<(), String> {
     .is_err());
     let after_error = mouse::read(&device.identity)?;
     assert_eq!(
-        serde_json::to_value(&baseline).unwrap(),
-        serde_json::to_value(&after_error).unwrap()
+        serde_json::to_value(&baseline.profiles).unwrap(),
+        serde_json::to_value(&after_error.profiles).unwrap()
+    );
+    let _: () = conn
+        .with_proxy(
+            "org.freedesktop.ratbag1",
+            "/org/freedesktop/ratbag1",
+            std::time::Duration::from_secs(2),
+        )
+        .method_call("org.zerokey.MockControl", "IgnoreNext", ())
+        .map_err(|e| e.to_string())?;
+    let ignored = mouse::apply(
+        &device.identity,
+        MouseChange::Rate {
+            profile: 0,
+            rate: 500,
+        },
+        &root,
+        false,
+    )
+    .err()
+    .ok_or("Ignored write was incorrectly accepted")?;
+    assert!(ignored.contains("did not confirm"));
+    assert_eq!(
+        serde_json::to_value(&baseline.profiles).unwrap(),
+        serde_json::to_value(mouse::read(&device.identity)?.profiles).unwrap()
     );
     let mut replaced = device.identity.clone();
     replaced.connection.push_str("-replacement");
     assert!(mouse::read(&replaced).is_err());
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
-    println!("PASS: real D-Bus serialization for DPI, rate, macro, profile enable, DPI activation and undo; Resync failure and device replacement rejected. No real mouse was changed.");
+    println!("PASS: real D-Bus serialization for DPI, rate, macro, profile enable, DPI activation and undo; profile activation, ignored writes, Resync failure and device replacement verified. No real mouse was changed.");
     Ok(())
 }
 #[cfg(not(target_os = "linux"))]

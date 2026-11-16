@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{collections::HashMap, sync::{Arc, Mutex}, time::{SystemTime, UNIX_EPOCH}};
+mod window_sizing;
 use tauri::Manager;
 use tauri::Emitter;
 use zerokey::{ConnectedDevice, Keyboard, Lighting, Settings};
@@ -362,6 +363,10 @@ async fn upload_screen(app:tauri::AppHandle,state:tauri::State<'_,Shared>,bytes:
 
 #[tauri::command]
 async fn list_mice()->Result<zerokey::mouse::MouseDiscovery,String>{blocking(||Ok(zerokey::mouse::discovery())).await}
+#[tauri::command]
+async fn mouse_status(device:zerokey::mouse::MouseIdentity)->Result<zerokey::mouse::MouseStatus,String>{
+    blocking(move||zerokey::mouse::status(&device)).await
+}
 #[derive(serde::Serialize)]
 struct MouseReadResult {#[serde(flatten)] state:zerokey::mouse::MouseState,can_undo:bool}
 #[tauri::command]
@@ -417,9 +422,11 @@ async fn open_repository() -> Result<(),String> {
 
 fn main() {
     tauri::Builder::default().manage(Arc::new(Mutex::new(Session::default())))
+        .setup(|app|window_sizing::configure(app))
         .invoke_handler(tauri::generate_handler![
             list_devices,
             list_mice,
+            mouse_status,
             read_mouse,
             apply_mouse_change,
             undo_mouse_change,

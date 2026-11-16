@@ -1923,8 +1923,9 @@ hr {
 .keyboard-view-switch { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-input); }
 .keyboard-view-switch button { border: 0; border-radius: 5px; padding: 5px 10px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
 .keyboard-view-switch button.active { color: #f0f4f8; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
-.board.photo-board { aspect-ratio: 1774 / 887; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.keyboard-photo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.board-viewport.photo-viewport { padding: 12px 16px 14px; }
+.board.photo-board { max-width: none; overflow: hidden; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.keyboard-photo { position: absolute; max-width: none; pointer-events: none; user-select: none; }
 .photo-board .physical-key,
 .stealth-board .photo-board .physical-key.dark,
 .stealth-board .photo-board .physical-key.accent { padding: 0; background: transparent; border: 1px solid color-mix(in srgb, var(--led) 48%, transparent); border-radius: 3px; box-shadow: inset 0 -2px 4px color-mix(in srgb, var(--led) 55%, transparent); color: #fff; }
@@ -1935,6 +1936,42 @@ hr {
 .photo-board .physical-key.selected { outline: 2px solid #007ea8; outline-offset: 1px; box-shadow: inset 0 0 0 1px #fff, 0 0 0 3px #fff; z-index: 4; }
 .photo-board .physical-key:hover:not(:disabled), .photo-board .physical-key:focus-visible { background: #00b8fc26; outline: 2px solid #007ea8; outline-offset: 0; z-index: 5; }
 .photo-board .physical-key > i { bottom: 1px; left: 8%; width: 84%; height: 2px; }
-.photo-board .mini-screen { left: 89.4%; top: 66.8%; width: 4.6%; height: 8.4%; border-color: #243044; border-radius: 1px; padding: 1px; }
+.photo-board .mini-screen { border-color: #243044; border-radius: 1px; padding: 1px; }
 .photo-board .mini-screen strong { font-size: clamp(6px, .7vw, 10px); }
 .photo-board .mini-screen > span, .photo-board .mini-screen small { font-size: 4px; }
+
+.mouse-settings { border: 0; margin: 0; padding: 0; min-width: 0; }
+.mouse-telemetry { display: grid; gap: 10px; justify-items: center; margin: 14px 0; }
+.mouse-connection-label { color: var(--muted); font-size: 11px; }
+.mouse-battery { display: flex; gap: 8px; align-items: center; color: var(--cyan-bright); }
+.mouse-battery strong { color: #f0f4f8; font: 13px var(--mono); }
+.mouse-battery span { color: var(--muted); font-size: 11px; }
+.mouse-battery.low { color: var(--amber); }
+.mouse-connection-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mouse-connection-note span { flex: 1; min-width: 180px; }
+
+.device-settings { border: 0; margin: 0; padding: 0; min-width: 0; }
+.online-dot.offline-dot { background: #8490a5; box-shadow: none; }
+.hub-card.offline-card { border-style: dashed; }
+.hub-card.offline-card .hub-card-label small { color: var(--muted); }
+
+.hub-header { display: grid; grid-template-columns: 1fr minmax(180px,360px) 1fr; gap: 18px; min-height: 64px; height: auto; padding: 12px 24px; }
+.hub-tools { justify-self: end; }
+.hub-search { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; border: 1px solid var(--border-bright); border-radius: 8px; padding: 0 11px; background: var(--surface-input); color: var(--muted); }
+.hub-search:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 2px #00b8fc16; }
+.hub-search svg { flex: none; }
+.hub-search input { min-width: 0; width: 100%; height: 34px; padding: 0; border: 0; background: transparent; color: #f0f4f8; font-size: 12px; outline: none; }
+.hub-search input::placeholder { color: var(--muted); }
+.hub-content { margin: 24px auto; gap: 26px; }
+.hub-device-section { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.hub-device-section h1, .hub-device-section h2 { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 0; font-size: 14px; font-weight: 600; color: #cbd5e1; letter-spacing: 0; }
+.hub-device-section h2 { padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); }
+.hub-device-section h1 > span, .hub-device-section h2 > span { font: 11px var(--mono); color: var(--muted); }
+.hub-device-section .hub-empty { max-width: none; padding: 20px; }
+@media (max-width: 720px) {
+ .hub-header { grid-template-columns: 1fr auto; gap: 12px 8px; padding: 12px 14px; }
+ .hub-header .brand { grid-column: 1; grid-row: 1; }
+ .hub-tools { grid-column: 2; grid-row: 1; }
+ .hub-search { grid-column: 1 / -1; grid-row: 2; }
+ .hub-content { margin: 10px auto; }
+}

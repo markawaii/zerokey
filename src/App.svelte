@@ -5,12 +5,16 @@ import MouseImage from './MouseImage.svelte';
 import {type MouseDevice,type MouseDiscovery,demoMouse,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
 import githubLogo from './assets/github.svg';
 import x85Lavender from './assets/x85-pro-lavender-cutout.png';
+import gk61BluePink from './assets/gk61-blue-pink-cutout.png';
+import lk67Blue from './assets/lk67-blue-cutout.png';
 import x85PhotoLayout from './x85-photo-layout.json';
 import {translate, readLocale, LOCALE_STORAGE_KEY, type Locale} from './i18n';
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 import {getModelSpec, type ConnectedDevice} from './devices';
 import {NO_CAPABILITIES, capabilitiesForModel, canUseSection, commandSupportError, type DeviceCapabilities} from './capabilities';
+
+const keyboardCovers:Record<string,string>={'x85-pro':x85Lavender,'gk61x':gk61BluePink,'gamakay-lk67':lk67Blue};
 
 type Lighting={mode:number;speed:number;brightness:number;option:number;rgb:number[]};
 type Settings={
@@ -45,6 +49,7 @@ $effect(()=>{
   try{localStorage.setItem(LOCALE_STORAGE_KEY,locale);}catch{/* Storage may be unavailable. */}
 });
 
+const developmentMode=import.meta.env.DEV;
 const urlPreview=new URLSearchParams(location.search).get('preview')==='1';
 const desktop='__TAURI_INTERNALS__' in window;
 const allTabs:{id:Section;label:string}[]=[
@@ -66,7 +71,7 @@ let view=$state<'hub'|'workspace'|'mouse'>('hub');
 let mice=$state<MouseDevice[]>([]),mouseServiceError=$state(''),selectedMouse=$state<MouseDevice|null>(null);
 let mouseColor=$state(readMouseColor());
 $effect(()=>{try{localStorage.setItem(MOUSE_COLOR_KEY,mouseColor);}catch{}});
-let virtualMode=$state(urlPreview);
+let virtualMode=$state(urlPreview),offlineMode=$state(false),mouseReadOnly=$state(false);
 let devices=$state<ConnectedDevice[]>([]);
 let section=$state<Section>('lighting'),settings=$state<Settings|null>(null),busy=$state(false),message=$state(''),error=$state('');
 let lightTab=$state('effects'),mode=$state(15),speed=$state(2),brightness=$state(3),rainbow=$state(true),effectColor=$state('#00b8fc');
@@ -85,12 +90,17 @@ const activeSpec=$derived(getModelSpec(settings?.model_id));
 const layout=$derived(activeSpec.layout);
 const hasPhoto=$derived(activeSpec.model_id==='x85-pro');
 const showPhoto=$derived(hasPhoto&&photoView);
+// Frame the keyboard body, excluding the transparent margins of the source PNG.
+// Apply the same coordinates to the photo, key hotspots and TFT preview.
+const photoFrame={x:35,y:105,width:1705,height:745};
+function photoBounds(rect:{x:number;y:number;width:number;height:number}){
+  return {left:(rect.x-photoFrame.x)/photoFrame.width*100,top:(rect.y-photoFrame.y)/photoFrame.height*100,width:rect.width/photoFrame.width*100,height:rect.height/photoFrame.height*100};
+}
+const photoImageBounds=photoBounds({x:0,y:0,width:1774,height:887});
+const photoScreenBounds=photoBounds({x:1586,y:593,width:82,height:75});
 // Photo coordinates are visual only; USB slots and HID codes stay in the device layout.
 function keyBounds(key:typeof layout[number]){
-  if(showPhoto){
-    const rect=x85PhotoLayout[key.code as keyof typeof x85PhotoLayout];
-    return {left:rect.x/1774*100,top:rect.y/887*100,width:rect.width/1774*100,height:rect.height/887*100};
-  }
+  if(showPhoto)return photoBounds(x85PhotoLayout[key.code as keyof typeof x85PhotoLayout]);
   return {left:(key.x+15)/8,top:(key.y+10)/3.3,width:key.width/8,height:key.height/3.3};
 }
 const hasScreen=$derived(settings?settings.has_screen:activeSpec.has_screen);
@@ -118,6 +128,15 @@ const demoDevices:ConnectedDevice[]=[
   {id:'usb-gk61x-1',model_id:'gk61x',name:'GK61X Wired',vendor:'Skyloong / Semitek',usb_id:'1ea7:0907',device_id:1,fn_slot:58,max_slot:60,has_screen:false,has_knob:false,access_ok:true},
   {id:'usb-x85-2',model_id:'x85-pro',name:'X85 Pro',vendor:'Attack Shark',usb_id:'3151:4015',device_id:1724,fn_slot:65,max_slot:91,has_screen:true,has_knob:true,access_ok:true}
 ].map(dev=>({...dev,capabilities:capabilitiesForModel(dev.model_id)}));
+let deviceSearch=$state('');
+function matchesDevice(name:string,vendor:string,model:string){
+ const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return normalize(`${name} ${vendor} ${model}`).includes(normalize(deviceSearch.trim()));
+}
+const deviceSections=$derived([
+ {id:'connected',title:'Mis dispositivos',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id)),mice:mice.filter(mouse=>matchesDevice('PRO X SUPERLIGHT '+mouse.name,'Logitech',mouse.model_id))},
+ ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id)),mice:mice.some(mouse=>mouse.model_id===demoMouse.model_id)||!matchesDevice('PRO X SUPERLIGHT','Logitech',demoMouse.model_id)?[]:[demoMouse]}]:[])
+]);
 let demoActiveId='usb-gk61x-1';
 const demoScreenImages:Record<string,Record<number,SavedScreenImage>>={};
 function makeDemoSettings(idOrModel:string):Settings{
@@ -147,6 +166,7 @@ function resetDemoMatrix(modelId:string){
 resetDemoMatrix('gk61x');
 
 async function call<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
+  if(offlineMode&&!['select_device','read_settings','read_colors','read_matrix','read_macro','list_screen_images','read_screen_image'].includes(name))throw new Error(t('Disconnected devices are read-only. Connect the device to configure it.'));
   if(needsUsbPermission)throw new Error(t("Habilita el acceso USB antes de configurar el teclado."));
   if(settings){const unsupported=commandSupportError(capabilities,name);if(unsupported)throw new Error(unsupported);}
 
@@ -281,8 +301,8 @@ async function scanDevices(silent=false){
       }else{mice=[];mouseServiceError=t('Mouse discovery is unavailable. Restart ZeroKey after updating.');}
 
     }else{
-      devices=structuredClone(demoDevices);
-      mice=[structuredClone(demoMouse)];
+      devices=urlPreview?structuredClone(demoDevices):[];
+      mice=urlPreview?[structuredClone(demoMouse)]:[];
       mouseServiceError='';
     }
   }catch(e){
@@ -311,7 +331,7 @@ async function authorizeUsb(){
   });
 }
 
-async function openDevice(dev:ConnectedDevice){
+async function openDevice(dev:ConnectedDevice,readOnly=false){
   if(busy)return;
   await run(async()=>{
     clearScreenDraft();
@@ -327,7 +347,10 @@ async function openDevice(dev:ConnectedDevice){
     selected=[0];
     keySlot=0;
     needsUsbPermission=false;
-    if(desktop&&!urlPreview&&dev.access_ok){
+    offlineMode=readOnly;
+    if(readOnly){
+      virtualMode=true;demoActiveId=dev.id;resetDemoMatrix(dev.model_id);settings=makeDemoSettings(dev.model_id);
+    }else if(desktop&&!urlPreview&&dev.access_ok){
       virtualMode=false;
       settings=await invoke<Settings>('select_device',{deviceId:dev.id});
     }else if(desktop&&!urlPreview&&!dev.access_ok){
@@ -354,7 +377,7 @@ async function openDevice(dev:ConnectedDevice){
   });
 }
 
-function openMouse(device:MouseDevice){if(busy)return;selectedMouse=device;view='mouse';}
+function openMouse(device:MouseDevice,readOnly=false){if(busy)return;mouseReadOnly=readOnly;selectedMouse=device;view='mouse';}
 
 function backToHub(){
   if(busy||recording)return;
@@ -362,6 +385,31 @@ function backToHub(){
   error='';
   view='hub';
   scanDevices(true);
+}
+
+let checkingKeyboardConnection=false;
+async function checkKeyboardConnection(){
+  if(!desktop||urlPreview||view!=='workspace'||!settings||offlineMode||busy||checkingKeyboardConnection)return;
+  const uid=needsUsbPermission?pendingDeviceId:settings.device_uid;
+  checkingKeyboardConnection=true;
+  try{
+    const found=await invoke<ConnectedDevice[]>('list_devices');
+    if(busy||view!=='workspace'||(needsUsbPermission?pendingDeviceId:settings?.device_uid)!==uid)return;
+    devices=found;
+    if(found.some(device=>device.id===uid))return;
+    handleKeyboardDisconnect();
+  }catch{
+    if(!busy&&view==='workspace'&&(needsUsbPermission?pendingDeviceId:settings?.device_uid)===uid)handleKeyboardDisconnect();
+  }finally{checkingKeyboardConnection=false;}
+}
+function handleKeyboardDisconnect(){
+  if(recording)stopRecording();
+  canUndo=false;lightChanged=false;dirtyColors=false;error='';message='';
+  clearScreenDraft();clearSavedScreenPreview();screenImages=[];
+  if(developmentMode){
+    offlineMode=true;virtualMode=true;needsUsbPermission=false;
+    demoActiveId=settings?.model_id??'x85-pro';resetDemoMatrix(demoActiveId);
+  }else{backToHub();}
 }
 
 async function navigate(next:Section){if(busy||recording||!canUseSection(capabilities,next))return;section=next;await run(loadSection);}
@@ -601,7 +649,7 @@ onMount(()=>{
   window.addEventListener('focus',updateClock);
   document.addEventListener('visibilitychange',updateClock);
   scanDevices(true);
-  const poll=window.setInterval(()=>{if(view==='hub'&&!busy)scanDevices(true);},2500);
+  const poll=window.setInterval(()=>{if(view==='hub'&&!busy)void scanDevices(true);else if(view==='workspace')void checkKeyboardConnection();},2500);
   const stopDrag=()=>{isDragging=false;};
   window.addEventListener('pointerup',stopDrag);
   let off:(()=>void)|undefined;
@@ -633,6 +681,10 @@ onMount(()=>{
         <strong>ZERO<span>KEY</span></strong>
       </div>
 
+      <label class="hub-search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4" stroke-linecap="round"/></svg>
+        <input type="search" bind:value={deviceSearch} aria-label={t('Search devices')} placeholder={t('Search devices')} autocomplete="off"/>
+      </label>
       <div class="hub-tools">
         <label class="language-picker" title={t("Idioma de la aplicación")}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>
@@ -651,16 +703,20 @@ onMount(()=>{
     </header>
 
     <div class="hub-content">
-      <h1>{t("Mis dispositivos")}</h1>
       {#if mouseServiceError}<div class="panel mouse-service-note" role="status"><strong>{t('Logitech mouse detected')}</strong><p>{t('Mouse configuration requires the local ratbagd service on Linux.')}</p><code>Fedora: sudo dnf install libratbag-ratbagd</code><code>Debian / Ubuntu: sudo apt install ratbagd</code><small>{mouseServiceError}</small></div>{/if}
 
-      {#if devices.length > 0||mice.length > 0}
+      {#each deviceSections as deviceSection}
+      {@const offline=deviceSection.id==='disconnected'}
+      <section class="hub-device-section" data-device-section={deviceSection.id} aria-labelledby={'devices-'+deviceSection.id}>
+        {#if offline}<h2 id={'devices-'+deviceSection.id}>{t(deviceSection.title)}<span>{deviceSection.keyboards.length+deviceSection.mice.length}</span></h2>
+        {:else}<h1 id={'devices-'+deviceSection.id}>{t(deviceSection.title)}<span>{deviceSection.keyboards.length+deviceSection.mice.length}</span></h1>{/if}
+      {#if deviceSection.keyboards.length > 0||deviceSection.mice.length > 0}
         <div class="hub-grid">
-          {#each devices as dev}
+          {#each deviceSection.keyboards as dev}
             {@const spec = getModelSpec(dev.model_id)}
-            <button class="hub-card" onclick={()=>openDevice(dev)} disabled={busy}>
-              {#if dev.model_id==='x85-pro'}
-                <div class="mini-board-wrap keyboard-cover"><img src={x85Lavender} alt="Attack Shark X85 Pro Lavender"/></div>
+            <button class="hub-card" class:offline-card={offline} data-model={dev.model_id} data-connected={!offline} onclick={()=>openDevice(dev,offline)} disabled={busy}>
+              {#if keyboardCovers[dev.model_id]}
+                <div class="mini-board-wrap keyboard-cover"><img src={keyboardCovers[dev.model_id]} alt={dev.name}/></div>
               {:else}
               <div class="mini-board-wrap">
                 <div class="mini-board">
@@ -686,29 +742,31 @@ onMount(()=>{
 
               <div class="hub-card-label">
                 <span class="hub-name">
-                  <i class="online-dot"></i>
+                  <i class="online-dot" class:offline-dot={offline}></i>
                   {dev.name}
                 </span>
-                <small>{spec.layout.length} {t("teclas")}</small>
+                <small>{offline?t('Disconnected'):spec.layout.length+' '+t("teclas")}</small>
               </div>
             </button>
           {/each}
-          {#each mice as mouseDevice}
-            <button class="hub-card mouse-hub-card" disabled={busy} onclick={()=>openMouse(mouseDevice)}>
+          {#each deviceSection.mice as mouseDevice}
+            <button class="hub-card mouse-hub-card" class:offline-card={offline} data-model={mouseDevice.model_id} data-connected={!offline} disabled={busy} onclick={()=>openMouse(mouseDevice,offline)}>
               <div class="mini-board-wrap"><MouseImage compact color={mouseColor}/></div>
-              <div class="hub-card-label"><span class="hub-name"><i class="online-dot"></i>PRO X SUPERLIGHT</span><small>{t('Mouse')}</small></div>
+              <div class="hub-card-label"><span class="hub-name"><i class="online-dot" class:offline-dot={offline}></i>PRO X SUPERLIGHT</span><small>{offline?t('Disconnected'):t('Mouse')}</small></div>
             </button>
           {/each}
         </div>
       {:else}
         <div class="hub-empty">
-          <p>{t("Conecta tu teclado por USB")}</p>
+          <p>{deviceSearch.trim()?t('No matching devices'):offline?t('No disconnected devices'):t('No devices connected')}</p>
         </div>
       {/if}
+      </section>
+      {/each}
     </div>
   </div>
 {:else if view==='mouse'&&selectedMouse}
-  <MouseWorkspace device={selectedMouse} bind:locale bind:color={mouseColor} onback={backToHub} preview={urlPreview||!desktop}/>
+  <MouseWorkspace device={selectedMouse} bind:locale bind:color={mouseColor} onback={backToHub} preview={mouseReadOnly||urlPreview||!desktop} readOnly={mouseReadOnly}/>
 {:else}
 <div class="shell">
   <aside>
@@ -719,7 +777,6 @@ onMount(()=>{
         </svg>
       </span>
       <strong>ZERO<span>KEY</span></strong>
-      <small class="ver">0.2</small>
     </div>
 
     <button class="device-switch-btn" onclick={backToHub} disabled={busy||recording} title={t("Cambiar de teclado")}>
@@ -785,7 +842,7 @@ onMount(()=>{
           {#each [0,1,2] as p}
             <button
               class:chosen={settings?.profile===p}
-              disabled={!settings||busy||recording}
+              disabled={!settings||busy||recording||offlineMode}
               onclick={()=>changeProfile(p)}
               aria-label={t("Activar perfil ")+(p+1)}
               aria-pressed={settings?.profile===p}
@@ -827,11 +884,7 @@ onMount(()=>{
       {/if}
     </div>
 
-    {#if settings&&!capabilities.lighting_readback}
-        <div class="notice capability-note" role="note">
-          {t("GK61X: solo está implementado el envío de iluminación y selección de perfil. Los valores de iluminación son una referencia de esta sesión; no se leen del teclado. Remapeo, macros, copias y restauración todavía no están disponibles.")}
-        </div>
-    {/if}
+    <fieldset class="device-settings" disabled={offlineMode} aria-label={t('Device settings')}>
 
     {#if section==='lighting'||section==='keys'}
       <section
@@ -893,9 +946,11 @@ onMount(()=>{
           </div>
         </div>
 
-        <div class="board-viewport">
-          <div class="board" class:photo-board={showPhoto}>
-            {#if showPhoto}<img class="keyboard-photo" src={x85Lavender} alt="" draggable="false"/>{/if}
+        <div class="board-viewport" class:photo-viewport={showPhoto}>
+          <div class="board" class:photo-board={showPhoto} style:aspect-ratio={showPhoto?`${photoFrame.width} / ${photoFrame.height}`:null}>
+            {#if showPhoto}<img class="keyboard-photo" src={x85Lavender} alt="" draggable="false"
+              style:left={photoImageBounds.left+'%'} style:top={photoImageBounds.top+'%'}
+              style:width={photoImageBounds.width+'%'} style:height={photoImageBounds.height+'%'}/>{/if}
             {#each layout as key}
               {@const isSelected = section==='lighting'&&lightTab==='perkey'?selected.includes(key.slot):section==='keys'&&keySlot===key.slot}
               {@const led = displayLedForKey(key)}
@@ -938,6 +993,10 @@ onMount(()=>{
             {#if hasScreen}
               <button
                 class="mini-screen"
+                style:left={showPhoto?photoScreenBounds.left+'%':null}
+                style:top={showPhoto?photoScreenBounds.top+'%':null}
+                style:width={showPhoto?photoScreenBounds.width+'%':null}
+                style:height={showPhoto?photoScreenBounds.height+'%':null}
                 class:has-image={!!screenPreviewUrl}
                 title={t("Configurar pantalla TFT")}
                 aria-label={t("Abrir configuración de pantalla")}
@@ -1373,6 +1432,7 @@ onMount(()=>{
         </section>
       </div>
     {/if}
+    </fieldset>
   </main>
 </div>
 {/if}

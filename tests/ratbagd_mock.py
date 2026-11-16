@@ -21,6 +21,7 @@ for i,p in enumerate(P):
  for j,b in enumerate(B[i]): add(b,'Button',{'Index':('u',j),'ActionTypes':('au',[0,1,2,3,4]),'Mapping':('(uv)',(4,GLib.Variant('a(uu)',[(1,42),(3,50),(1,33)])) if j==3 else (1,GLib.Variant('u',j+1)))})
 saved={path:values.copy() for path,(_,values) in objects.items()}
 fail_next=False
+ignore_next=False
 conn=Gio.bus_get_sync(Gio.BusType.SESSION,None)
 conn.call_sync('org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus','RequestName',GLib.Variant('(su)',('org.freedesktop.ratbag1',0)),None,Gio.DBusCallFlags.NONE,-1,None)
 def get_prop(c,sender,path,iface,name): return objects[path][1][name]
@@ -30,13 +31,17 @@ def set_prop(c,sender,path,iface,name,value):
  if profile:objects[profile][1]['IsDirty']=GLib.Variant('b',True)
  return True
 def method(c,sender,path,iface,name,parameters,invocation):
- global saved,fail_next
- if iface=='org.zerokey.MockControl': fail_next=True;invocation.return_value(GLib.Variant('()',()));return
+ global saved,fail_next,ignore_next
+ if iface=='org.zerokey.MockControl':
+  fail_next=name=='FailNext';ignore_next=name=='IgnoreNext';invocation.return_value(GLib.Variant('()',()));return
  if name=='SetActive':
   group=P if path in P else next(group for group in R if path in group)
   for item in group:objects[item][1]['IsActive']=GLib.Variant('b',item==path)
  if name=='Commit':
-  if fail_next:
+  if ignore_next:
+   for item,props in saved.items():objects[item][1].update(props)
+   ignore_next=False
+  elif fail_next:
    for item,props in saved.items():objects[item][1].update(props)
    fail_next=False
    c.emit_signal(None,DEV,'org.freedesktop.ratbag1.Device','Resync',None)
@@ -49,7 +54,7 @@ for path,(kind,values) in objects.items():
  methods='<method name="Commit"><arg type="u" direction="out"/></method><signal name="Resync"/>' if kind=='Device' else '<method name="SetActive"><arg type="u" direction="out"/></method>' if kind in ('Profile','Resolution') else ''
  info=Gio.DBusNodeInfo.new_for_xml(f'<node><interface name="org.freedesktop.ratbag1.{kind}">{props}{methods}</interface></node>')
  conn.register_object(path,info.interfaces[0],method,get_prop,set_prop)
-info=Gio.DBusNodeInfo.new_for_xml('<node><interface name="org.zerokey.MockControl"><method name="FailNext"/></interface></node>')
+info=Gio.DBusNodeInfo.new_for_xml('<node><interface name="org.zerokey.MockControl"><method name="FailNext"/><method name="IgnoreNext"/></interface></node>')
 conn.register_object(ROOT,info.interfaces[0],method,None,None)
 Path(sys.argv[1]).write_text('ready')
 GLib.MainLoop().run()

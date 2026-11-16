@@ -13,6 +13,19 @@ Product images and Logitech trademarks belong to Logitech. The Octicons license 
 - [Official product page](https://attackshark.com/products/attack-shark-x85pro-tri-mode-gasket-mechanical-keyboard)
 - [PNG from the official image CDN](https://attackshark.com/cdn/shop/files/1-1_9a6d15a7-ec6b-4d80-9a73-dd6ca1ff267a.jpg?v=1768995455&width=800&format=png)
 
-The image is the manufacturer's white/lavender variant. Product imagery and Attack Shark trademarks belong to their respective owners. Only the device cover uses this photograph; the interactive key layout remains code-based.
+The image is the manufacturer's white/lavender variant. Product imagery and Attack Shark trademarks belong to their respective owners. The photograph appears in the device cover and the optional interactive photo view; clickable hotspots retain the original code-based USB slot mapping.
 
 `x85-pro-lavender-cutout.png` is a background-extracted derivative of the official photo, prepared with imagegen for a transparent device card. The detached USB receiver was removed; the original source PNG remains available alongside it.
+
+## User-selected GK61 and GamaKay LK67 covers
+
+- `gk61-blue-pink-source.webp`: [official GK61 Pro page selected by the user](https://skyloong.vip/products/60-keyboard-gk61-pro), [original blue/pink image](https://cdn.shopify.com/s/files/1/0598/8093/1517/t/35/assets/gk61-pro-bluepink-1689646360201.webp?v=1689646371). This newer user-selected cover replaces the black GK61/SK61 illustration. It is a card illustration; it does not add the GK61 Pro's central knob or split-spacebar features to the GK61X driver.
+
+These references were selected by the user through Google Images. They are used only as device-card illustrations, not as protocol or hardware-compatibility evidence.
+
+- `lk67-blue-source.jpg`: [user-selected blue/coral GamaKay LK67 listing](https://www.amazon.sg/GK-GAMAKAY-LK67-Mechanical-Bluetooth/dp/B09T77TBHT), [original image](https://m.media-amazon.com/images/I/81TFlSUaVlL.jpg).
+- `gk61-blue-pink-cutout.png` and `lk67-blue-cutout.png` are transparent cutouts prepared with the built-in imagegen tool. The source photographs remain alongside them. Product imagery and trademarks belong to their respective owners.
+
+Edit instructions for both cutouts: remove only the white background and large blank margins; preserve the complete keyboard, original layout, key legends, colors, RGB, knob where present, perspective and proportions; do not add or remove parts; output a tightly framed landscape PNG with real alpha transparency and small even margins. The cards load the resulting files locally and do not contact image hosts.
+
+GK61 blue/pink edit instructions (built-in imagegen): remove only the white background, detached drop shadow and large empty margins; preserve the full black case, blue keycaps, pink Esc and Enter, both pink split spacebars, central knob, labels, layout, colors and proportions; tightly frame on a transparent landscape canvas.

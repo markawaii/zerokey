@@ -4599,6 +4599,7 @@ version = "0.2.0"
 dependencies = [
  "chrono",
  "dbus",
+ "gtk",
  "hidapi",
  "image",
  "serde",

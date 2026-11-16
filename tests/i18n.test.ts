@@ -19,3 +19,11 @@ test('labels and dynamic upload messages switch in both directions',()=>{
   assert.equal(translate('en','Copia guardada: /tmp/$&.json'),'Backup saved: /tmp/$&.json');
   assert.equal(translate('en','X85 Pro'),'X85 Pro');
 });
+
+test('mouse readback errors preserve the recovery path in both languages',()=>{
+  const path='/private/mouse-history/before-$&.json';
+  const en='ratbagd did not confirm the requested mouse setting. Reload before continuing. Recovery copy: '+path;
+  const es='ratbagd no confirmó el ajuste solicitado del ratón. Vuelve a leer los ajustes antes de continuar. Copia de recuperación: '+path;
+  assert.equal(translate('es',en),es);
+  assert.equal(translate('en',es),en);
+});

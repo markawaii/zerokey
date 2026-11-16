@@ -1,10 +1,12 @@
 export type MouseIdentity={path:string;model:string;service_owner:string;connection:string};
-export type MouseDevice={identity:MouseIdentity;name:string;model_id:string};
+export type MouseDevice={identity:MouseIdentity;name:string;model_id:string;serial?:string|null;transport?:string};
+export type MouseBattery={percentage:number|null;status:string};
+export type MouseStatus={device:MouseDevice;battery:MouseBattery|null};
 export type MouseMapping={action_type:number;value:number;events:number[][]};
 export type MouseButton={index:number;action_types:number[];mapping:MouseMapping};
 export type MouseResolution={index:number;dpi:number[];separate_axes:boolean;allowed:number[];active:boolean;disabled:boolean};
 export type MouseProfile={index:number;name:string;active:boolean;disabled:boolean;dirty:boolean;capabilities:number[];report_rate:number;report_rates:number[];resolutions:MouseResolution[];buttons:MouseButton[]};
-export type MouseState={device:MouseDevice;profiles:MouseProfile[]};
+export type MouseState={device:MouseDevice;profiles:MouseProfile[];battery?:MouseBattery|null};
 export type MouseDiscovery={available:boolean;present:boolean;devices:MouseDevice[];error:string|null};
 export type MouseChange={kind:string;profile:number;resolution?:number;dpi?:number[];rate?:number;button?:number;mapping?:MouseMapping;enabled?:boolean};
 export const mouseButtonNames=['Left click','Right click','Middle click','Back button','Forward button'];
@@ -24,9 +26,23 @@ export function shortcutMapping(key:number,modifiers:number[]):MouseMapping {
  const held=[...new Set([...modifiers,key])];
  return {action_type:4,value:0,events:[...held.map(code=>[1,code]),[3,50],...[...held].reverse().map(code=>[2,code])]};
 }
-export const demoMouse:MouseDevice={identity:{path:'/preview/mouse',model:'usb:046d:c094:0',service_owner:'preview',connection:'preview'},name:'Logitech PRO X Wireless',model_id:'logitech-superlight'};
-export function demoMouseState():MouseState{return {device:demoMouse,profiles:Array.from({length:5},(_,index)=>({index,name:'',active:index===0,disabled:index!==0,dirty:false,capabilities:[102],report_rate:1000,report_rates:[125,250,500,1000],resolutions:[400,800,1600,3200,25600].map((dpi,i)=>({index:i,dpi:[dpi,dpi],separate_axes:false,allowed:[100,200,400,800,1600,3200,6400,12800,25600],active:i===1,disabled:false})),buttons:Array.from({length:5},(_,i)=>({index:i,action_types:[0,1,2,3,4],mapping:{action_type:1,value:i+1,events:[]}}))}))};}
+export const demoMouse:MouseDevice={identity:{path:'/preview/mouse',model:'usb:046d:c094:0',service_owner:'preview',connection:'preview'},name:'Logitech PRO X Wireless',model_id:'logitech-superlight',serial:'PREVIEW',transport:'usb'};
+export function demoMouseState():MouseState{return {device:demoMouse,battery:{percentage:75,status:'charging'},profiles:Array.from({length:5},(_,index)=>({index,name:'',active:index===0,disabled:index!==0,dirty:false,capabilities:[102],report_rate:1000,report_rates:[125,250,500,1000],resolutions:[400,800,1600,3200,25600].map((dpi,i)=>({index:i,dpi:[dpi,dpi],separate_axes:false,allowed:[100,200,400,800,1600,3200,6400,12800,25600],active:i===1,disabled:false})),buttons:Array.from({length:5},(_,i)=>({index:i,action_types:[0,1,2,3,4],mapping:{action_type:1,value:i+1,events:[]}}))}))};}
 
 export type MouseColor='black'|'white';
 export const MOUSE_COLOR_KEY='zerokey.superlight.color';
 export function readMouseColor():MouseColor {try{return localStorage.getItem(MOUSE_COLOR_KEY)==='white'?'white':'black';}catch{return 'black';}}
+
+// Two Superlights of the same model must never be interchangeable on reconnect.
+export function findReconnectedMouse(previous:MouseDevice,devices:MouseDevice[]):MouseDevice|null {
+ const serial=previous.serial;
+ if(!serial)return null;
+ const matches=devices.filter(candidate=>candidate.model_id===previous.model_id&&candidate.serial===serial);
+ return matches.length===1?matches[0]:null;
+}
+export function connectionLabel(device:MouseDevice):string {
+ return device.transport==='usb'?'USB cable':device.transport==='wireless'?'Wireless receiver':'Connection unavailable';
+}
+export function batteryLabel(status:string):string {
+ return ({charging:'Charging',discharging:'On battery',full:'Fully charged',not_charging:'Not charging'} as Record<string,string>)[status]??'Battery status unavailable';
+}

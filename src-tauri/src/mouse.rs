@@ -24,6 +24,10 @@ pub struct MouseDevice {
     pub identity: MouseIdentity,
     pub name: String,
     pub model_id: String,
+    #[serde(default)]
+    pub serial: Option<String>,
+    #[serde(default)]
+    pub transport: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MouseDiscovery {
@@ -70,6 +74,81 @@ pub struct MouseProfile {
 pub struct MouseState {
     pub device: MouseDevice,
     pub profiles: Vec<MouseProfile>,
+    #[serde(default)]
+    pub battery: Option<MouseBattery>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MouseBattery {
+    pub percentage: Option<u8>,
+    pub status: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MouseStatus {
+    pub device: MouseDevice,
+    pub battery: Option<MouseBattery>,
+}
+fn normalized_serial(value: &str) -> Option<String> {
+    let serial: String = value
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    (serial.len() >= 8 && serial.chars().any(|c| c != '0')).then_some(serial)
+}
+fn hid_serial(connection: &Path) -> Option<String> {
+    fs::read_to_string(connection.join("uevent"))
+        .ok()?
+        .lines()
+        .find_map(|line| line.strip_prefix("HID_UNIQ=").and_then(normalized_serial))
+}
+fn battery_at(root: &Path, serial: Option<&str>) -> Option<MouseBattery> {
+    let serial = serial.and_then(normalized_serial)?;
+    let mut matches = Vec::new();
+    for entry in fs::read_dir(root).ok()?.flatten() {
+        if !entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("hidpp_battery_")
+        {
+            continue;
+        }
+        let path = entry.path();
+        if fs::read_to_string(path.join("online"))
+            .ok()
+            .is_some_and(|v| v.trim() == "0")
+        {
+            continue;
+        }
+        let candidate = fs::read_to_string(path.join("serial_number"))
+            .ok()
+            .and_then(|v| normalized_serial(&v))
+            .or_else(|| hid_serial(&path.join("device")));
+        if candidate.as_ref() != Some(&serial) {
+            continue;
+        }
+        let percentage = fs::read_to_string(path.join("capacity"))
+            .ok()
+            .and_then(|v| v.trim().parse::<u8>().ok())
+            .filter(|v| *v <= 100);
+        let status = match fs::read_to_string(path.join("status"))
+            .unwrap_or_default()
+            .trim()
+        {
+            "Charging" => "charging",
+            "Discharging" => "discharging",
+            "Full" => "full",
+            "Not charging" => "not_charging",
+            _ => "unknown",
+        }
+        .to_string();
+        matches.push(MouseBattery { percentage, status });
+    }
+    // Never borrow a different mouse's battery or choose between duplicate serials.
+    if matches.len() == 1 {
+        matches.pop()
+    } else {
+        None
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -285,6 +364,37 @@ fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<
         }
     })
 }
+// A clean Commit alone does not prove the service retained the requested value.
+fn confirms_change(state: &MouseState, change: &MouseChange) -> bool {
+    let Some(p) = state.profiles.iter().find(|p| p.index == change.profile()) else {
+        return false;
+    };
+    match change {
+        MouseChange::Dpi {
+            resolution, dpi, ..
+        } => p
+            .resolutions
+            .iter()
+            .any(|r| r.index == *resolution && r.dpi == *dpi),
+        MouseChange::Rate { rate, .. } => p.report_rate == *rate,
+        MouseChange::Button {
+            button, mapping, ..
+        } => p
+            .buttons
+            .iter()
+            .any(|b| b.index == *button && b.mapping == *mapping),
+        MouseChange::ActiveProfile { .. } => {
+            p.active && state.profiles.iter().filter(|p| p.active).count() == 1
+        }
+        MouseChange::ActiveResolution { resolution, .. } => {
+            p.resolutions
+                .iter()
+                .any(|r| r.index == *resolution && r.active)
+                && p.resolutions.iter().filter(|r| r.active).count() == 1
+        }
+        MouseChange::Enabled { enabled, .. } => p.disabled != *enabled,
+    }
+}
 fn backup(root: &Path, recovery: &MouseRecovery) -> Result<String> {
     let dir = root.join(recovery.before.device.identity.key()?);
     let mut builder = fs::DirBuilder::new();
@@ -396,7 +506,16 @@ mod platform {
                     .map_err(err)?
                     .to_string_lossy()
                     .into_owned();
+                let serial = hid_serial(Path::new(&connection));
+                let transport = if model == "usb:046d:c094:0" {
+                    "usb"
+                } else {
+                    "wireless"
+                }
+                .to_string();
                 devices.push(MouseDevice {
+                    serial,
+                    transport,
                     identity: MouseIdentity {
                         path: path.to_string(),
                         model,
@@ -500,7 +619,15 @@ mod platform {
                     buttons,
                 });
             }
-            Ok(MouseState { device, profiles })
+            let battery = battery_at(
+                Path::new("/sys/class/power_supply"),
+                device.serial.as_deref(),
+            );
+            Ok(MouseState {
+                device,
+                profiles,
+                battery,
+            })
         }
         fn profile_path(&self, identity: &MouseIdentity, index: u32) -> Result<String> {
             let paths: Vec<DPath<'static>> = get(&self.proxy(&identity.path), DEVICE, "Profiles")?;
@@ -655,6 +782,14 @@ mod platform {
     pub fn read(identity: &MouseIdentity) -> Result<MouseState> {
         Client::connect()?.read(identity)
     }
+    pub fn status(identity: &MouseIdentity) -> Result<MouseStatus> {
+        let device = Client::connect()?.validate(identity)?;
+        let battery = battery_at(
+            Path::new("/sys/class/power_supply"),
+            device.serial.as_deref(),
+        );
+        Ok(MouseStatus { device, battery })
+    }
     pub fn apply(
         identity: &MouseIdentity,
         change: MouseChange,
@@ -675,6 +810,9 @@ mod platform {
         )?;
         client.stage(identity, &change)?;
         let state = client.commit(identity)?;
+        if !confirms_change(&state, &change) {
+            return Err(format!("ratbagd did not confirm the requested mouse setting. Reload before continuing. Recovery copy: {backup}"));
+        }
         Ok(MouseApplied {
             state,
             inverse,
@@ -683,7 +821,7 @@ mod platform {
     }
 }
 #[cfg(target_os = "linux")]
-pub use platform::{apply, discovery, read};
+pub use platform::{apply, discovery, read, status};
 #[cfg(not(target_os = "linux"))]
 pub fn discovery() -> MouseDiscovery {
     MouseDiscovery {
@@ -692,6 +830,10 @@ pub fn discovery() -> MouseDiscovery {
         devices: Vec::new(),
         error: Some("Mouse configuration is currently supported on Linux only.".into()),
     }
+}
+#[cfg(not(target_os = "linux"))]
+pub fn status(_: &MouseIdentity) -> Result<MouseStatus> {
+    Err("Mouse configuration is currently supported on Linux only.".into())
 }
 #[cfg(not(target_os = "linux"))]
 pub fn read(_: &MouseIdentity) -> Result<MouseState> {
@@ -707,7 +849,10 @@ mod tests {
     use super::*;
     fn state() -> MouseState {
         MouseState {
+            battery: None,
             device: MouseDevice {
+                serial: Some("6F1EFD01".into()),
+                transport: "usb".into(),
                 identity: MouseIdentity {
                     path: "/test".into(),
                     model: "usb:046d:c094:0".into(),
@@ -747,6 +892,131 @@ mod tests {
                     .collect(),
             }],
         }
+    }
+    #[test]
+    fn battery_is_matched_to_exact_serial_and_unknown_is_not_zero() {
+        let root = std::env::temp_dir().join(format!(
+            "zerokey-battery-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let path = root.join("hidpp_battery_0");
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join("serial_number"), "6f-1e-fd-01").unwrap();
+        fs::write(path.join("capacity"), "50").unwrap();
+        fs::write(path.join("status"), "Charging").unwrap();
+        assert_eq!(
+            battery_at(&root, Some("6F1EFD01")).unwrap(),
+            MouseBattery {
+                percentage: Some(50),
+                status: "charging".into()
+            }
+        );
+        assert!(battery_at(&root, Some("11111111")).is_none());
+        assert!(battery_at(&root, None).is_none());
+        assert!(normalized_serial("00000000").is_none());
+        fs::write(path.join("capacity"), "101").unwrap();
+        assert_eq!(
+            battery_at(&root, Some("6F1EFD01")).unwrap().percentage,
+            None
+        );
+        fs::write(path.join("capacity"), "0").unwrap();
+        assert_eq!(
+            battery_at(&root, Some("6F1EFD01")).unwrap().percentage,
+            Some(0)
+        );
+        let duplicate = root.join("hidpp_battery_1");
+        fs::create_dir_all(&duplicate).unwrap();
+        fs::write(duplicate.join("serial_number"), "6f-1e-fd-01").unwrap();
+        assert!(battery_at(&root, Some("6F1EFD01")).is_none());
+        fs::write(duplicate.join("online"), "0").unwrap();
+        assert!(battery_at(&root, Some("6F1EFD01")).is_some());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn readback_must_confirm_each_requested_change() {
+        let s = state();
+        let matching = [
+            MouseChange::Dpi {
+                profile: 0,
+                resolution: 0,
+                dpi: [800, 800],
+            },
+            MouseChange::Rate {
+                profile: 0,
+                rate: 1000,
+            },
+            MouseChange::Button {
+                profile: 0,
+                button: 3,
+                mapping: s.profiles[0].buttons[3].mapping.clone(),
+            },
+            MouseChange::ActiveProfile { profile: 0 },
+            MouseChange::ActiveResolution {
+                profile: 0,
+                resolution: 0,
+            },
+            MouseChange::Enabled {
+                profile: 0,
+                enabled: true,
+            },
+        ];
+        for change in matching {
+            assert!(confirms_change(&s, &change));
+        }
+        let ignored = [
+            MouseChange::Dpi {
+                profile: 0,
+                resolution: 0,
+                dpi: [1600, 1600],
+            },
+            MouseChange::Rate {
+                profile: 0,
+                rate: 500,
+            },
+            MouseChange::Button {
+                profile: 0,
+                button: 3,
+                mapping: MouseMapping {
+                    action_type: 0,
+                    value: 0,
+                    events: vec![],
+                },
+            },
+            MouseChange::ActiveProfile { profile: 1 },
+            MouseChange::ActiveResolution {
+                profile: 0,
+                resolution: 1,
+            },
+            MouseChange::Enabled {
+                profile: 0,
+                enabled: false,
+            },
+        ];
+        for change in ignored {
+            assert!(!confirms_change(&s, &change));
+        }
+        let mut ambiguous = s.clone();
+        let mut duplicate = ambiguous.profiles[0].clone();
+        duplicate.index = 1;
+        ambiguous.profiles.push(duplicate);
+        assert!(!confirms_change(
+            &ambiguous,
+            &MouseChange::ActiveProfile { profile: 0 }
+        ));
+        let mut duplicate = ambiguous.profiles[0].resolutions[0].clone();
+        duplicate.index = 1;
+        ambiguous.profiles[0].resolutions.push(duplicate);
+        assert!(!confirms_change(
+            &ambiguous,
+            &MouseChange::ActiveResolution {
+                profile: 0,
+                resolution: 0
+            }
+        ));
     }
     #[test]
     fn validates_real_capabilities_and_preserves_inverse() {

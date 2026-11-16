@@ -151,8 +151,12 @@ El servicio se activa mediante D-Bus cuando la aplicación lo consulta. Conecta 
 - **Perfiles deshabilitados:** ZeroKey conserva el estado informado por ratbagd, incluso si un perfil figura activo y deshabilitado a la vez. Es necesario habilitarlo explícitamente antes de editarlo; no se reemplazan sus asignaciones automáticamente.
 - **Copias y deshacer:** se guarda una copia privada en `mouse-history/` antes de cada escritura. **Deshacer último cambio** restaura la operación anterior de la misma ejecución y conexión. Las copias en disco conservan la configuración previa, pero no tienen un importador general.
 
-Los cambios se envían al pulsar **Guardar**, **Activar** o **Habilitar**. `ratbagd` escribe de forma asíncrona; ZeroKey comprueba errores de resincronización durante la operación y vuelve a leer el estado del servicio. El mensaje de envío no sustituye la comprobación física del ratón. Si se desconecta, cambia la conexión o se reinicia ratbagd, vuelve a seleccionarlo en Mis dispositivos.
+Los cambios se envían al pulsar **Guardar**, **Activar** o **Habilitar**. `ratbagd` escribe de forma asíncrona; ZeroKey comprueba errores de resincronización durante la operación y vuelve a leer el estado del servicio. ZeroKey compara el ajuste devuelto por ratbagd con el solicitado y muestra un error si no coincide, conservando la copia de recuperación. Esta lectura del servicio no sustituye la comprobación física del ratón. Si se desconecta, cambia la conexión o se reinicia ratbagd, vuelve a seleccionarlo en Mis dispositivos.
 
 ### Vista del X85 Pro
 
 La vista **Foto / Esquema** permite seleccionar las mismas 81 teclas sobre la imagen blanca y morada o sobre el dibujo. En **Iluminación → Por tecla**, los bordes muestran el color RGB y puedes seleccionar grupos, usar Shift o arrastrar para pintar. En **Teclas**, selecciona una tecla para editar su función; la pantalla de la foto abre su configuración.
+
+### Estado del Superlight
+
+La vista de rendimiento muestra el tipo de conexión, porcentaje de batería y estado de carga cuando Linux proporciona esos datos. Si no están disponibles se muestra «—», sin estimarlos. En la versión normal, si se desconecta el teclado o el ratón, ZeroKey vuelve a Mis dispositivos. Conéctalo de nuevo y selecciónalo para configurar sus ajustes. En desarrollo, la vista permanece abierta con los controles bloqueados; la reconexión automática del ratón exige una única coincidencia de modelo y número de serie, vuelve a leer los ajustes y descarta los cambios sin guardar.
