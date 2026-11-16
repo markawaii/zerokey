@@ -14,10 +14,12 @@ ZeroKey detecta automáticamente los teclados conectados en la vista principal (
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Attack Shark X85 Pro** | 75% (81 teclas + Perilla + TFT) | `3151:4015` | ROYUAN (`YC3121` / `yc500`) | `1724` | Efectos RGB, RGB por tecla, Remapeo (Principal + Fn), 3 Perfiles, Macros, Pantalla TFT (PNG/JPG/GIF + Reloj), Copias y Deshacer |
 | **GamaKay LK67** | 65% (67 teclas + Perilla · Tri-Mode) | `0461:4002` | ROYUAN (`YC3121` / `yc500`) | `149` | Efectos RGB, RGB por tecla, Remapeo (Principal + Fn), 3 Perfiles, Macros, Copias y Deshacer |
-| **Skyloong / Semitek GK61X Wired** | 60% ANSI (61 teclas · Hot-Swap PCB) | `1ea7:0907` | Semitek (`GK6X` CRC16) | `656801922` | Efectos RGB dinámicos, RGB estático por tecla, 3 Capas/Perfiles, Remapeo y Macros |
+| **Skyloong / Semitek GK61X Wired** | 60% ANSI (61 teclas · Hot-Swap PCB) | `1ea7:0907` | Semitek (`GK6X` CRC16) | `656801922` | Envío de efectos RGB, RGB estático por tecla y selección de perfil. Remapeo, macros, lectura de configuración y restauración pendientes. |
+
+En el **GK61X**, los valores mostrados de iluminación y perfil son una referencia mantenida por dispositivo durante la ejecución; no confirman el estado guardado en el hardware. El remapeo, las macros y las copias/restauraciones están bloqueados tanto en la interfaz como en Rust hasta implementar su protocolo USB.
 
 > **Nota sobre teclados Tri-Mode (USB / 2.4 GHz / Bluetooth) como el GamaKay LK67 y Attack Shark X85 Pro:**
-> El canal de configuración HID de 64 bytes solo se expone al conectar el teclado por **cable USB**. Todos los ajustes aplicados (efectos RGB, colores por tecla, perfiles, remapeos y macros) se graban directamente en la **memoria flash interna del teclado** y permanecen activos al desconectar el cable y usarlo por **Bluetooth** o receptor **2.4 GHz**.
+> La configuración de estos modelos requiere **cable USB**. La disponibilidad de funciones depende del controlador de cada modelo. La persistencia de cada ajuste al desconectar el cable debe comprobarse en el teclado y su firmware.
 
 ---
 
@@ -35,8 +37,11 @@ ZeroKey detecta automáticamente los teclados conectados en la vista principal (
 - **Pantalla TFT (modelos con pantalla como X85 Pro):**
   - Subida de imágenes estáticas (`PNG`/`JPEG`) y animaciones `GIF` (ajustadas automáticamente a `128 × 128` en formato `RGB565`) y sincronización de fecha y hora.
 - **Seguridad, copias y deshacer:**
-  - Antes de sobrescribir matrices, colores, macros o perfiles, ZeroKey guarda automáticamente una copia de respaldo privada que permite **Deshacer** el último cambio con verificación de lectura.
+  - En los controladores con lectura implementada, antes de sobrescribir iluminación, matrices, colores, macros o perfiles, ZeroKey guarda una copia privada identificada por modelo, protocolo, USB y número de serie (o conexión cuando no hay serie).
+  - Los historiales se separan por dispositivo y se valida la identidad antes de restaurar. Sin número de serie, solo se permite restaurar cambios de la misma ejecución de la aplicación. Las copias antiguas sin identidad se conservan, pero no se restauran automáticamente.
+  - Una copia se marca como utilizada después de una restauración correcta, para que el siguiente deshacer avance al cambio anterior.
   - Exportación de instantáneas completas (`.json`) en almacenamiento local.
+  - Si el teclado seleccionado desaparece, las operaciones fallan; nunca se elige otro teclado automáticamente.
 
 ---
 
@@ -68,7 +73,7 @@ En **Windows 10/11** no se requiere ningún controlador adicional; ZeroKey se co
 
 ### Requisitos previos
 - **Rust** (`stable`) y Cargo
-- **Node.js** 20+ y `npm`
+- **Node.js** 22.6+ y `npm`
 - Dependencias de sistema de Tauri 2 en Linux (`webkit2gtk-4.1`, `libudev-dev` / `systemd-devel`, `libusb`)
 
 ### Comandos principales
@@ -82,6 +87,9 @@ npm run desktop
 
 # Verificar tipos (svelte-check) y compilar frontend
 npm run build
+
+# Comprobar restricciones de capacidades de la interfaz
+npm test
 
 # Ejecutar pruebas unitarias de protocolo en Rust
 cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked

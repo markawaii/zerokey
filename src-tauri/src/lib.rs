@@ -1,12 +1,14 @@
 use hidapi::{HidApi, HidDevice};
 use serde::{Deserialize, Serialize};
-use std::{sync::{Mutex, OnceLock}, thread, time::Duration};
+use std::{collections::HashMap, sync::{Mutex, OnceLock}, thread, time::Duration};
 pub mod advanced;
+pub mod safety;
+use safety::{DeviceCapabilities, DeviceIdentity, target_index};
 
 pub const DEVICE_ID: u32 = 1724;
 pub type Result<T> = std::result::Result<T, String>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Protocol {
     Yc3121,
     SemitekGk6x,
@@ -94,6 +96,7 @@ pub struct ConnectedDevice {
     pub has_screen: bool,
     pub has_knob: bool,
     pub access_ok: bool,
+    pub capabilities: DeviceCapabilities,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -120,6 +123,7 @@ pub struct Settings {
     pub has_screen: bool,
     pub has_knob: bool,
     pub sleep_seconds: [u16; 4],
+    pub capabilities: DeviceCapabilities,
     pub lighting: Lighting,
 }
 
@@ -139,52 +143,32 @@ pub struct Gk6xSoftState {
     pub profile: u8,
     pub lighting: Lighting,
     pub colors: Vec<u8>,
-    pub keys: [Vec<u8>; 3],
-    pub fn_keys: [Vec<u8>; 3],
-    pub macros: Vec<Vec<u8>>,
 }
 
 impl Default for Gk6xSoftState {
     fn default() -> Self {
-        let mut base = vec![0u8; 512];
-        // Populate standard 61-key default HID codes in slots 0..=60
-        const DEFAULT_HIDS: [u8; 61] = [
-            41,30,31,32,33,34,35,36,37,38,39,45,46,42,
-            43,20,26,8,21,23,28,24,12,18,19,47,48,49,
-            57,4,22,7,9,10,11,13,14,15,51,52,40,
-            225,29,27,6,25,5,17,16,54,55,56,229,
-            224,227,226,44,230,0,101,228,
-        ];
-        for (slot, &hid) in DEFAULT_HIDS.iter().enumerate() {
-            if slot == 58 {
-                base[slot * 4..slot * 4 + 4].copy_from_slice(&[10, 1, 0, 0]);
-            } else {
-                base[slot * 4..slot * 4 + 4].copy_from_slice(&[0, 0, hid, 0]);
-            }
-        }
-        let colors = (0..384).map(|i| if i % 3 == 0 { 0 } else if i % 3 == 1 { 184 } else { 252 }).collect();
-        let mut default_macro = vec![0u8; 256];
-        default_macro[0] = 1;
         Self {
             profile: 0,
             lighting: Lighting { mode: 15, speed: 2, brightness: 3, option: 8, rgb: [0, 184, 252] },
-            colors,
-            keys: [base.clone(), base.clone(), base.clone()],
-            fn_keys: [base.clone(), base.clone(), base],
-            macros: vec![default_macro; 50],
+            colors: (0..384).map(|i| [0, 184, 252][i % 3]).collect(),
         }
     }
 }
 
-pub fn gk6x_state() -> &'static Mutex<Gk6xSoftState> {
-    static STATE: OnceLock<Mutex<Gk6xSoftState>> = OnceLock::new();
-    STATE.get_or_init(|| Mutex::new(Gk6xSoftState::default()))
+fn gk6x_states() -> &'static Mutex<HashMap<String, Gk6xSoftState>> {
+    static STATES: OnceLock<Mutex<HashMap<String, Gk6xSoftState>>> = OnceLock::new();
+    STATES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn gk6x_state_entry<'a>(states: &'a mut HashMap<String, Gk6xSoftState>, uid: &str) -> &'a mut Gk6xSoftState {
+    states.entry(uid.to_owned()).or_default()
 }
 
 pub struct Keyboard {
     pub device: HidDevice,
     pub spec: &'static DeviceSpec,
     pub uid: String,
+    pub serial_number: Option<String>,
 }
 
 fn hid_error(e: impl std::fmt::Display) -> String {
@@ -283,18 +267,18 @@ impl Keyboard {
     pub fn list() -> Result<Vec<ConnectedDevice>> {
         let api = HidApi::new().map_err(hid_error)?;
         let mut result = Vec::new();
-        let mut seen_models = std::collections::BTreeSet::new();
+        let mut seen_paths = std::collections::BTreeSet::new();
         for (info, spec) in candidate_interfaces(&api) {
             let uid = info.path().to_string_lossy().into_owned();
             // Avoid duplicate entries if fallback matched multiple endpoints of the same device
-            if !seen_models.insert((spec.vid, spec.pid, info.interface_number())) {
+            if !seen_paths.insert(uid.clone()) {
                 continue;
             }
             let mut hw_id = spec.device_id;
             let mut access_ok = false;
             if let Ok(device) = info.open_device(&api) {
                 access_ok = true;
-                let kb = Self { device, spec, uid: uid.clone() };
+                let kb = Self { device, spec, uid: uid.clone(), serial_number: info.serial_number().map(str::to_owned) };
                 if let Ok(read_id) = kb.read_hw_id() {
                     hw_id = read_id;
                 } else if spec.protocol == Protocol::SemitekGk6x {
@@ -313,6 +297,7 @@ impl Keyboard {
                 has_screen: spec.has_screen,
                 has_knob: spec.has_knob,
                 access_ok,
+                capabilities: spec.protocol.capabilities(),
             });
         }
         Ok(result)
@@ -325,15 +310,10 @@ impl Keyboard {
     pub fn open_target(target_uid: Option<&str>) -> Result<Self> {
         let api = HidApi::new().map_err(hid_error)?;
         let candidates = candidate_interfaces(&api);
-        if candidates.is_empty() {
-            return Err("Conecta un teclado compatible (Attack Shark X85 Pro o Semitek GK61X) por cable.".into());
-        }
-        let chosen = if let Some(uid) = target_uid {
-            candidates.into_iter().find(|(info, _)| info.path().to_string_lossy() == uid)
-                .or_else(|| candidate_interfaces(&api).into_iter().next())
-        } else {
-            candidates.into_iter().next()
-        }.ok_or_else(|| "No se encontró el teclado seleccionado.".to_string())?;
+        let available: Vec<_> = candidates.iter().map(|(info, _)| info.path().to_string_lossy().into_owned()).collect();
+        let uids: Vec<_> = available.iter().map(String::as_str).collect();
+        let index = target_index(&uids, target_uid)?;
+        let chosen = candidates.into_iter().nth(index).ok_or("No se encontró el teclado seleccionado.")?;
 
         let (info, spec) = chosen;
         let uid = info.path().to_string_lossy().into_owned();
@@ -341,9 +321,20 @@ impl Keyboard {
             device: info.open_device(&api).map_err(hid_error)?,
             spec,
             uid,
+            serial_number: info.serial_number().map(str::to_owned),
         };
         keyboard.check_id()?;
         Ok(keyboard)
+    }
+
+    pub fn identity(&self) -> DeviceIdentity {
+        DeviceIdentity::new(self.spec.model_id, format!("{:04x}:{:04x}", self.spec.vid, self.spec.pid),
+            self.spec.device_id, self.spec.protocol, &self.uid, self.serial_number.as_deref())
+    }
+
+    fn with_gk6x_state<T>(&self, work: impl FnOnce(&mut Gk6xSoftState) -> T) -> Result<T> {
+        let mut states = gk6x_states().lock().map_err(|e| e.to_string())?;
+        Ok(work(gk6x_state_entry(&mut states, &self.uid)))
     }
 
     pub fn gk6x_exchange(&self, op1: u8, op2: u8, payload: &[u8]) -> Result<[u8; 64]> {
@@ -426,7 +417,7 @@ impl Keyboard {
                 })
             }
             Protocol::SemitekGk6x => {
-                Ok(gk6x_state().lock().map_err(|e| e.to_string())?.lighting.clone())
+                self.with_gk6x_state(|st| st.lighting.clone())
             }
         }
     }
@@ -451,6 +442,7 @@ impl Keyboard {
                     fn_slot: self.spec.fn_slot,
                     has_screen: self.spec.has_screen,
                     has_knob: self.spec.has_knob,
+                    capabilities: self.spec.protocol.capabilities(),
                     sleep_seconds: std::array::from_fn(|i| u16::from_le_bytes([sleep[1+i*2],sleep[2+i*2]])),
                     lighting: self.lighting()?,
                 })
@@ -467,7 +459,7 @@ impl Keyboard {
                     }
                     let _ = self.gk6x_exchange(0x01, 0x02, &[]);
                 }
-                let st = gk6x_state().lock().map_err(|e| e.to_string())?;
+                let st = self.with_gk6x_state(|st| st.clone())?;
                 Ok(Settings {
                     device_uid: self.uid.clone(),
                     model_id: self.spec.model_id.into(),
@@ -482,6 +474,7 @@ impl Keyboard {
                     has_screen: false,
                     has_knob: false,
                     sleep_seconds: [0, 0, 0, 0],
+                    capabilities: self.spec.protocol.capabilities(),
                     lighting: st.lighting.clone(),
                 })
             }
@@ -504,23 +497,20 @@ impl Keyboard {
             Protocol::SemitekGk6x => {
                 let _ = lighting_packet(light)?;
                 self.check_id()?;
-                let (layer, saved_colors) = {
-                    let st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                    (st.profile + 1, st.colors.clone())
-                };
+                let (layer, saved_colors) = self.with_gk6x_state(|st| (st.profile + 1, st.colors.clone()))?;
                 if light.mode == 13 {
                     self.gk6x_write_static_lighting(layer, &saved_colors)?;
                 } else {
                     self.gk6x_write_dynamic_lighting(layer, light)?;
                 }
-                let mut st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                st.lighting = light.clone();
+                self.with_gk6x_state(|st| st.lighting = light.clone())?;
                 Ok(light.clone())
             }
         }
     }
 
     pub fn snapshot(&self) -> Result<Snapshot> {
+        self.spec.protocol.require_readback()?;
         let settings = self.settings()?;
         match self.spec.protocol {
             Protocol::Yc3121 => {
@@ -549,18 +539,7 @@ impl Keyboard {
                     custom_rgb, referenced_macros:macros,
                     omissions:vec!["Imágenes de pantalla".into(),"Firmware".into(),"Macros sin asignar".into()]})
             }
-            Protocol::SemitekGk6x => {
-                let st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                Ok(Snapshot {
-                    format: "zerokey-snapshot-v1".into(),
-                    settings,
-                    keys: st.keys.to_vec(),
-                    function_keys: st.fn_keys.to_vec(),
-                    custom_rgb: st.colors.clone(),
-                    referenced_macros: std::collections::BTreeMap::new(),
-                    omissions: vec!["Firmware".into()],
-                })
-            }
+            Protocol::SemitekGk6x => Err("El GK61X no dispone de una copia leída del hardware.".into()),
         }
     }
 }
@@ -568,6 +547,15 @@ impl Keyboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gk6x_session_cache_is_per_device() {
+        let mut states = HashMap::new();
+        gk6x_state_entry(&mut states, "gk-a").profile = 2;
+        gk6x_state_entry(&mut states, "gk-a").colors[0] = 99;
+        assert_eq!(gk6x_state_entry(&mut states, "gk-b").profile, 0);
+        assert_eq!(gk6x_state_entry(&mut states, "gk-b").colors[0], 0);
+        assert_eq!(gk6x_state_entry(&mut states, "gk-a").colors[0], 99);
+    }
     #[test]
     fn read_commands_reject_mutations_and_invalid_pages() {
         for op in [2,7,0x28,0x30,0xac] { assert!(read_packet(op, &[]).is_err()); }

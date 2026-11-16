@@ -3,6 +3,7 @@ import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 import {getModelSpec, type ConnectedDevice} from './devices';
+import {NO_CAPABILITIES, capabilitiesForModel, canUseSection, commandSupportError, type DeviceCapabilities} from './capabilities';
 
 type Lighting={mode:number;speed:number;brightness:number;option:number;rgb:number[]};
 type Settings={
@@ -19,6 +20,7 @@ type Settings={
   has_screen:boolean;
   has_knob:boolean;
   lighting:Lighting;
+  capabilities:DeviceCapabilities;
 };
 type MacroEvent={code:number;down:boolean;delay:number};
 type MacroData={repeat:number;events:MacroEvent[];editable:boolean;raw:number[]};
@@ -45,6 +47,7 @@ let matrix=$state<number[]>([]),fnLayer=$state(false),keySlot=$state(0),actionTy
 let macroIndex=$state(0),repeat=$state(1),events=$state<MacroEvent[]>([]),macroEditable=$state(true),newKey=$state(4),recording=$state(false),recordTime=0;
 let screenBytes=$state<number[]>([]),screenUrl=$state(''),screenName=$state(''),screenSlot=$state(0),frameDelay=$state(50),progress=$state(0),uploading=$state(false),canUndo=$state(false),lightChanged=$state(false);
 
+const capabilities=$derived(settings?.capabilities??NO_CAPABILITIES);
 const activeSpec=$derived(getModelSpec(settings?.model_id));
 const layout=$derived(activeSpec.layout);
 const hasScreen=$derived(settings?settings.has_screen:activeSpec.has_screen);
@@ -71,7 +74,7 @@ const demoDevices:ConnectedDevice[]=[
   {id:'usb-lk67-1',model_id:'gamakay-lk67',name:'GamaKay LK67',vendor:'GamaKay / ROYUAN',usb_id:'0461:4002',device_id:149,fn_slot:71,max_slot:89,has_screen:false,has_knob:true,access_ok:true},
   {id:'usb-gk61x-1',model_id:'gk61x',name:'GK61X Wired',vendor:'Skyloong / Semitek',usb_id:'1ea7:0907',device_id:1,fn_slot:58,max_slot:60,has_screen:false,has_knob:false,access_ok:true},
   {id:'usb-x85-2',model_id:'x85-pro',name:'X85 Pro',vendor:'Attack Shark',usb_id:'3151:4015',device_id:1724,fn_slot:65,max_slot:91,has_screen:true,has_knob:true,access_ok:true}
-];
+].map(dev=>({...dev,capabilities:capabilitiesForModel(dev.model_id)}));
 let demoActiveId='usb-gk61x-1';
 function makeDemoSettings(idOrModel:string):Settings{
   const dev=demoDevices.find(d=>d.id===idOrModel||d.model_id===idOrModel)??demoDevices[0];
@@ -88,6 +91,7 @@ function makeDemoSettings(idOrModel:string):Settings{
     fn_slot:dev.fn_slot,
     has_screen:dev.has_screen,
     has_knob:dev.has_knob,
+    capabilities:dev.capabilities,
     lighting:{mode:15,speed:2,brightness:3,option:8,rgb:[0,184,252]}
   };
 }
@@ -99,6 +103,9 @@ function resetDemoMatrix(modelId:string){
 resetDemoMatrix('gk61x');
 
 async function call<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
+  if(needsUsbPermission)throw new Error('Habilita el acceso USB antes de configurar el teclado.');
+  if(settings){const unsupported=commandSupportError(capabilities,name);if(unsupported)throw new Error(unsupported);}
+
   if(virtualMode){
     await new Promise(r=>setTimeout(r,80));
     let value:unknown;
@@ -197,14 +204,14 @@ function loadAction(){
 }
 async function loadSection(){
   if(!settings)return;
-  if(!settings.has_screen&&section==='screen')section='lighting';
+  if((!settings.has_screen&&section==='screen')||!canUseSection(capabilities,section))section='lighting';
   if(section==='lighting'&&!dirtyColors){colors=await call<number[]>('read_colors');dirtyColors=false;}
   if(section==='keys'){matrix=await call<number[]>('read_matrix',{profile:settings.profile,fnLayer});loadAction();}
   if(section==='macros'){const m=await call<MacroData>('read_macro',{index:macroIndex});events=m.events;repeat=m.repeat||1;macroEditable=m.editable;}
 }
 
 async function scanDevices(silent=false){
-  if(busy)return;
+  if(busy&&!silent)return;
   try{
     if(desktop&&!urlPreview){
       devices=await invoke<ConnectedDevice[]>('list_devices');
@@ -223,15 +230,17 @@ async function authorizeUsb(){
   await run(async()=>{
     await invoke<string>('grant_usb_access');
     await scanDevices(true);
-    const targetId=pendingDeviceId||devices[0]?.id;
-    if(targetId){
-      virtualMode=false;
-      needsUsbPermission=false;
-      settings=await invoke<Settings>('select_device',{deviceId:targetId});
-      populate(settings.lighting);
-      await loadSection();
-      info('Teclado conectado por USB.');
+    const targetId=pendingDeviceId||settings?.device_uid;
+    if(!targetId||!devices.some(device=>device.id===targetId)){
+      throw new Error('El teclado seleccionado ya no está conectado. Vuelve a Mis dispositivos y selecciónalo de nuevo.');
     }
+    const next=await invoke<Settings>('select_device',{deviceId:targetId});
+    settings=next;
+    virtualMode=false;
+    needsUsbPermission=false;
+    populate(next.lighting);
+    await loadSection();
+    info('Teclado conectado por USB.');
   });
 }
 
@@ -239,6 +248,13 @@ async function openDevice(dev:ConnectedDevice){
   if(busy)return;
   await run(async()=>{
     dirtyColors=false;
+    canUndo=false;
+    lightChanged=false;
+    colors=[];
+    matrix=[];
+    events=[];
+    selected=[0];
+    keySlot=0;
     needsUsbPermission=false;
     if(desktop&&!urlPreview&&dev.access_ok){
       virtualMode=false;
@@ -262,7 +278,7 @@ async function openDevice(dev:ConnectedDevice){
       settings=await call<Settings>('select_device',{deviceId:dev.id});
     }
     populate(settings.lighting);
-    await loadSection();
+    if(!needsUsbPermission)await loadSection();
     view='workspace';
   });
 }
@@ -279,18 +295,21 @@ async function refresh(){
   await run(async()=>{
     await scanDevices(true);
     if(view==='workspace'){
-      if(desktop&&!urlPreview&&devices.some(d=>d.access_ok)){
+      if(desktop&&!urlPreview&&needsUsbPermission){
+        const target=devices.find(d=>d.id===pendingDeviceId&&d.access_ok);
+        if(!target)throw new Error('El teclado seleccionado no está disponible. Habilita su acceso USB o vuelve a Mis dispositivos.');
+        settings=await invoke<Settings>('select_device',{deviceId:target.id});
         virtualMode=false;
         needsUsbPermission=false;
       }
       settings=await call<Settings>('read_settings');
       populate(settings.lighting);
       await loadSection();
-      info('Ajustes leídos del teclado.');
+      info(capabilities.lighting_readback?'Ajustes leídos del teclado.':'Mostrando la referencia de iluminación de esta sesión del GK61X.');
     }
   });
 }
-async function navigate(next:Section){if(busy||recording)return;section=next;await run(loadSection);}
+async function navigate(next:Section){if(busy||recording||!canUseSection(capabilities,next))return;section=next;await run(loadSection);}
 function chooseKey(slot:number,shift=false){
   if(busy)return;
   if(section==='lighting'&&lightTab==='perkey'){
@@ -329,12 +348,12 @@ function palette(index:number){
 }
 async function saveColors(){
   await run(async()=>{
-    canUndo=true;
+    canUndo=capabilities.lighting_readback;
     colors=await call<number[]>('apply_colors',{colors:$state.snapshot(colors)});
     dirtyColors=false;
     settings=virtualMode?{...makeDemoSettings(demoActiveId),lighting:{...makeDemoSettings(demoActiveId).lighting,mode:13}}:await call<Settings>('read_settings');
     populate(settings.lighting);
-    info('Colores guardados.');
+    info(capabilities.lighting_readback?'Colores guardados y confirmados.':'Colores enviados. El GK61X no ofrece lectura de confirmación.');
   });
 }
 async function saveGlobal(){
@@ -345,7 +364,7 @@ async function saveGlobal(){
     const light=await call<Lighting>('apply_lighting',{lighting:{mode,speed,brightness,option,rgb:mode===13?[0,200,200]:rgb(effectColor)}});
     settings={...settings,lighting:light};
     populate(light);
-    info('Efecto aplicado.');
+    info(capabilities.lighting_readback?'Efecto aplicado y confirmado.':'Efecto enviado. El GK61X no ofrece lectura de confirmación.');
   });
 }
 async function restoreGlobal(){
@@ -359,11 +378,11 @@ async function restoreGlobal(){
 }
 async function changeProfile(profile:number){
   await run(async()=>{
-    canUndo=true;
+    canUndo=capabilities.lighting_readback;
     settings=await call<Settings>('select_profile',{profile});
     populate(settings.lighting);
     await loadSection();
-    info('Perfil '+(profile+1)+' activo.');
+    info(capabilities.lighting_readback?'Perfil '+(profile+1)+' activo.':'Selección de perfil '+(profile+1)+' enviada sin lectura de confirmación.');
   });
 }
 async function saveKey(){
@@ -379,7 +398,7 @@ async function saveKey(){
       action=[0,...modifiers,target];
       while(action.length<4)action.push(0);
     }else action=[0,0,target,0];
-    canUndo=true;
+    canUndo=capabilities.lighting_readback;
     matrix=await call<number[]>('set_key',{profile:settings.profile,fnLayer,slot:keySlot,action});
     loadAction();
     info('Tecla guardada.');
@@ -407,7 +426,7 @@ function stopRecording(){
 const macroBytes=$derived(6+events.reduce((n,e)=>n+(e.delay>0&&e.delay<=127?2:4),0));
 async function saveMacro(){
   await run(async()=>{
-    canUndo=true;
+    canUndo=capabilities.lighting_readback;
     const data=await call<MacroData>('save_macro',{index:macroIndex,repeat,events:$state.snapshot(events)});
     events=data.events;
     macroEditable=data.editable;
@@ -552,7 +571,7 @@ onMount(()=>{
 
     <nav aria-label="Personalización">
       {#each tabs as tab}
-        <button class:active={section===tab.id} disabled={busy||recording} onclick={()=>navigate(tab.id)}>
+        <button class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?"Esta función todavía no está implementada para este teclado":tab.label} onclick={()=>navigate(tab.id)}>
           <span class="nav-icon" aria-hidden="true">
             {#if tab.id==='keys'}
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 8h2M11 8h2M15 8h2M7 12h2M11 12h6M7 16h10" stroke-linecap="round"/></svg>
@@ -635,7 +654,7 @@ onMount(()=>{
         <div class="notice error">
           <span><strong>Aviso:</strong> {error}</span>
           {#if canUndo}
-            <button disabled={busy} onclick={undo}>Deshacer</button>
+            <button disabled={busy||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
           {/if}
         </div>
       {:else if message}
@@ -645,6 +664,14 @@ onMount(()=>{
         </div>
       {/if}
     </div>
+
+    {#if settings&&!capabilities.lighting_readback}
+        <div class="notice capability-note" role="note">
+          GK61X: solo está implementado el envío de iluminación y selección de perfil.
+          Los valores de iluminación son una referencia de esta sesión; no se leen del teclado.
+          Remapeo, macros, copias y restauración todavía no están disponibles.
+        </div>
+    {/if}
 
     {#if section==='lighting'||section==='keys'}
       <section
@@ -802,7 +829,7 @@ onMount(()=>{
           </div>
 
           <div class="dock-actions">
-            <button class="button secondary" disabled={!settings||busy} onclick={undo}>Deshacer</button>
+            <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
             <button class="button primary" disabled={!settings||busy||!dirtyColors} onclick={saveColors}>
               {busy?'Guardando…':'Guardar en el teclado'}
             </button>
@@ -871,7 +898,7 @@ onMount(()=>{
           </div>
 
           <div class="panel-actions">
-            <button class="button secondary" disabled={!settings||busy||!lightChanged} onclick={restoreGlobal}>Restaurar inicial</button>
+            <button class="button secondary" disabled={!settings||busy||!lightChanged||!capabilities.lighting_readback} onclick={restoreGlobal}>Restaurar inicial</button>
             <button class="button primary" disabled={!settings||busy} onclick={saveGlobal}>{busy?'Aplicando…':'Aplicar efecto'}</button>
           </div>
         </section>
@@ -952,7 +979,7 @@ onMount(()=>{
         </div>
 
         <div class="dock-actions">
-          <button class="button secondary" disabled={busy||!settings} onclick={undo}>Deshacer</button>
+          <button class="button secondary" disabled={busy||!settings||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
           <button class="button primary" disabled={busy||!settings||matrix.length!==512||(keySlot===fnSlot&&!fnLayer)} onclick={saveKey}>
             {busy?'Guardando…':'Guardar asignación'}
           </button>
@@ -1046,7 +1073,7 @@ onMount(()=>{
         {/if}
 
         <div class="panel-actions">
-          <button class="button secondary" disabled={busy||recording||!settings} onclick={undo}>Deshacer</button>
+          <button class="button secondary" disabled={busy||recording||!settings||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
           <button class="button primary" disabled={!settings||busy||recording||!macroEditable||macroBytes>256} onclick={saveMacro}>
             {busy?'Guardando…':'Guardar macro en el teclado'}
           </button>
@@ -1118,17 +1145,17 @@ onMount(()=>{
           <div class="action-row">
             <div>
               <strong>Exportar configuración</strong>
-              <small>Mapas de teclas, capa Fn, colores y macros</small>
+              <small>{capabilities.lighting_readback?"Mapas de teclas, capa Fn, colores y macros":"La lectura de configuración del GK61X aún no está implementada"}</small>
             </div>
-            <button class="button primary" disabled={!settings||busy} onclick={exportCopy}>Guardar copia local</button>
+            <button class="button primary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={exportCopy}>Guardar copia local</button>
           </div>
           <hr/>
           <div class="action-row">
             <div>
               <strong>Restaurar estado previo</strong>
-              <small>Revierte el último cambio enviado al teclado</small>
+              <small>{capabilities.lighting_readback?"Solo copias identificadas de este teclado. Sin número de serie, se limitan a esta ejecución.":"No hay estado previo leído del GK61X para restaurar"}</small>
             </div>
-            <button class="button secondary" disabled={!settings||busy} onclick={undo}>Restaurar último cambio</button>
+            <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>Restaurar último cambio</button>
           </div>
         </section>
       </div>

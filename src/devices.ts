@@ -1,4 +1,5 @@
 import x85ProLayout from './keyboard-layout.json';
+import type {DeviceCapabilities} from './capabilities';
 
 export type KeyDef = {
   code: string;
@@ -23,6 +24,7 @@ export type ConnectedDevice = {
   has_screen: boolean;
   has_knob: boolean;
   access_ok?: boolean;
+  capabilities: DeviceCapabilities;
 };
 
 export type DeviceModelSpec = {

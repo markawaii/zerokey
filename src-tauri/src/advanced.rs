@@ -1,4 +1,4 @@
-use super::{gk6x_crc16, gk6x_state, Keyboard, Lighting, Protocol, Result};
+use super::{gk6x_crc16, Keyboard, Lighting, Protocol, Result};
 use serde::{Deserialize,Serialize};
 use std::{thread,time::Duration,io::Cursor};
 use image::{AnimationDecoder,ImageDecoder,DynamicImage};
@@ -335,19 +335,18 @@ impl Keyboard {
     }
 
     pub fn read_matrix(&self,profile:u8,fn_layer:bool)->Result<Vec<u8>>{
+        self.spec.protocol.require_key_remapping()?;
         if profile>2{return Err("Perfil inválido".into());}
         match self.spec.protocol {
             Protocol::Yc3121 => {
                 let mut data=Vec::new();for page in 0..8{data.extend(self.query(if fn_layer{0x90}else{0x89},&[profile,page])?);}Ok(data)
             }
-            Protocol::SemitekGk6x => {
-                let st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                Ok(if fn_layer { st.fn_keys[profile as usize].clone() } else { st.keys[profile as usize].clone() })
-            }
+            Protocol::SemitekGk6x => Err("El remapeo del GK61X todavía no está implementado.".into()),
         }
     }
 
     pub fn write_matrix(&self,profile:u8,fn_layer:bool,data:&[u8])->Result<Vec<u8>> {
+        self.spec.protocol.require_key_remapping()?;
         match self.spec.protocol {
             Protocol::Yc3121 => {
                 let packets=matrix_packets(profile,fn_layer,data)?;self.check_id()?;
@@ -355,17 +354,7 @@ impl Keyboard {
                 thread::sleep(Duration::from_secs(3));let actual=self.read_matrix(profile,fn_layer)?;
                 if actual!=data{return Err("El mapa leído no coincide con el escrito; la copia previa está guardada".into());}Ok(actual)
             }
-            Protocol::SemitekGk6x => {
-                if profile>2||data.len()!=512{return Err("Mapa inválido".into());}
-                self.check_id()?;
-                let mut st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                if fn_layer {
-                    st.fn_keys[profile as usize] = data.to_vec();
-                } else {
-                    st.keys[profile as usize] = data.to_vec();
-                }
-                Ok(data.to_vec())
-            }
+            Protocol::SemitekGk6x => Err("El remapeo del GK61X todavía no está implementado.".into()),
         }
     }
 
@@ -379,7 +368,7 @@ impl Keyboard {
             Protocol::SemitekGk6x => {
                 // GK6X layers: Profile 0 = Base (1), Profile 1 = Layer1 (2), Profile 2 = Layer2 (3)
                 self.gk6x_write_stream(0x0b, profile + 1, 0, &[], false)?;
-                gk6x_state().lock().map_err(|e| e.to_string())?.profile = profile;
+                self.with_gk6x_state(|st| st.profile = profile)?;
                 self.settings()
             }
         }
@@ -391,7 +380,7 @@ impl Keyboard {
                 let mut data=Vec::new();for page in 0..6{data.extend(self.query(0x8c,&[0,page])?);}Ok(data)
             }
             Protocol::SemitekGk6x => {
-                Ok(gk6x_state().lock().map_err(|e| e.to_string())?.colors.clone())
+                self.with_gk6x_state(|st| st.colors.clone())
             }
         }
     }
@@ -412,35 +401,33 @@ impl Keyboard {
                 if actual!=colors{return Err("Los colores leídos no coinciden. La copia previa está guardada".into());}Ok(actual)
             }
             Protocol::SemitekGk6x => {
-                let layer = gk6x_state().lock().map_err(|e| e.to_string())?.profile + 1;
+                let layer = self.with_gk6x_state(|st| st.profile + 1)?;
                 self.gk6x_write_static_lighting(layer, colors)?;
-                let mut st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                st.colors = colors.to_vec();
-                st.lighting.mode = 13;
+                self.with_gk6x_state(|st| { st.colors = colors.to_vec(); st.lighting.mode = 13; })?;
                 Ok(colors.to_vec())
             }
         }
     }
 
     pub fn read_macro(&self,index:u8)->Result<MacroData>{
+        self.spec.protocol.require_macros()?;
         if index>=50{return Err("Ranura de macro inválida".into());}
         match self.spec.protocol {
             Protocol::Yc3121 => {
                 let mut data=Vec::new();for page in 0..4{data.extend(self.query(0x8b,&[index,page])?);}Ok(macro_decode(data))
             }
-            Protocol::SemitekGk6x => {
-                let st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                Ok(macro_decode(st.macros[index as usize].clone()))
-            }
+            Protocol::SemitekGk6x => Err("Las macros del GK61X todavía no están implementadas.".into()),
         }
     }
 
     pub fn write_macro(&self,index:u8,repeat:u16,events:&[MacroEvent])->Result<MacroData>{
+        self.spec.protocol.require_macros()?;
         if index>=50{return Err("Ranura de macro inválida".into());}
         let data=macro_encode(repeat,events)?;self.write_macro_bytes(index,&data)
     }
 
     pub fn write_macro_bytes(&self,index:u8,data:&[u8])->Result<MacroData>{
+        self.spec.protocol.require_macros()?;
         if index>=50||data.len()!=256{return Err("Datos de macro inválidos".into());}self.check_id()?;
         match self.spec.protocol {
             Protocol::Yc3121 => {
@@ -452,11 +439,7 @@ impl Keyboard {
                 thread::sleep(Duration::from_secs(3));let actual=self.read_macro(index)?;
                 if actual.raw!=data{return Err("La macro leída no coincide con la escrita; se guardó la copia anterior".into());}Ok(actual)
             }
-            Protocol::SemitekGk6x => {
-                let mut st = gk6x_state().lock().map_err(|e| e.to_string())?;
-                st.macros[index as usize] = data.to_vec();
-                Ok(macro_decode(data.to_vec()))
-            }
+            Protocol::SemitekGk6x => Err("Las macros del GK61X todavía no están implementadas.".into()),
         }
     }
 

@@ -460,11 +460,19 @@ header {
   font-size: 11px;
 }
 
-.notice:not(.error):not(.perm-bar) {
+.notice:not(.error):not(.perm-bar):not(.capability-note) {
   position: fixed;
   bottom: 18px;
   right: 20px;
   z-index: 40;
+}
+
+.notice.capability-note {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: none;
 }
 
 .notice.perm-bar {

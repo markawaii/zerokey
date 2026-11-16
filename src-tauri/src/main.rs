@@ -4,6 +4,7 @@ use tauri::Manager;
 use tauri::Emitter;
 use zerokey::{ConnectedDevice, Keyboard, Lighting, Settings};
 use zerokey::advanced::{MacroData, MacroEvent, validate_action, macro_encode};
+use zerokey::safety::{Undo, StoredUndo, store_undo, load_undo, finish_undo};
 use std::io::Write;
 
 fn save_private(path:&std::path::Path, data:&impl serde::Serialize) -> Result<(),String> {
@@ -18,46 +19,43 @@ fn save_private(path:&std::path::Path, data:&impl serde::Serialize) -> Result<()
     file.sync_all().map_err(|e|e.to_string())
 }
 
-#[derive(Clone,serde::Serialize,serde::Deserialize)]
-enum Undo {
-    Matrix{profile:u8,fn_layer:bool,data:Vec<u8>},
-    Colors{data:Vec<u8>,lighting:Lighting},
-    Macro{index:u8,data:Vec<u8>},
-    Profile{profile:u8},
-}
-
 #[derive(Default, Clone)]
 struct DeviceSession {
     baseline: Option<Lighting>,
-    undo: Option<Undo>,
+    undo: Option<StoredUndo>,
 }
 
-#[derive(Default)]
 struct Session {
     active_device: Option<String>,
     devices: HashMap<String, DeviceSession>,
+    session_id: String,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+        Self { active_device: None, devices: HashMap::new(), session_id: format!("{}-{now}", std::process::id()) }
+    }
 }
 
 impl Session {
     fn open_active(&mut self) -> Result<Keyboard, String> {
-        let kb = Keyboard::open_target(self.active_device.as_deref())?;
-        self.active_device = Some(kb.uid.clone());
-        Ok(kb)
+        let uid = self.active_device.as_deref().ok_or("Selecciona un teclado en Mis dispositivos antes de continuar.")?;
+        Keyboard::open_target(Some(uid))
     }
 
-    fn device_state_mut(&mut self, uid: &str) -> &mut DeviceSession {
-        self.devices.entry(uid.to_string()).or_default()
+    fn device_state_mut(&mut self, keyboard: &Keyboard) -> Result<&mut DeviceSession, String> {
+        let key = keyboard.identity().storage_key()?;
+        Ok(self.devices.entry(key).or_default())
     }
 }
 
 type Shared = Arc<Mutex<Session>>;
 
-fn remember(app:&tauri::AppHandle, session:&mut Session, uid:&str, undo:Undo)->Result<(),String>{
-    let dir=app.path().app_data_dir().map_err(|e|e.to_string())?.join("historial");
-    std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
-    let timestamp=SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e|e.to_string())?.as_nanos();
-    save_private(&dir.join(format!("revertir-{timestamp}.json")),&undo)?;
-    session.device_state_mut(uid).undo=Some(undo);
+fn remember(app:&tauri::AppHandle, session:&mut Session, keyboard:&Keyboard, undo:Undo)->Result<(),String>{
+    let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("historial");
+    let stored=store_undo(&root,keyboard.identity(),&session.session_id,undo)?;
+    session.device_state_mut(keyboard)?.undo=Some(stored);
     Ok(())
 }
 
@@ -66,18 +64,8 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T,String> + S
 }
 
 #[tauri::command]
-async fn list_devices(state: tauri::State<'_,Shared>) -> Result<Vec<ConnectedDevice>, String> {
-    let state=state.inner().clone();
-    blocking(move || {
-        let mut session=state.lock().map_err(|e|e.to_string())?;
-        let list=Keyboard::list()?;
-        if let Some(first)=list.first() {
-            if session.active_device.as_ref().is_none_or(|act| !list.iter().any(|d| &d.id == act)) {
-                session.active_device = Some(first.id.clone());
-            }
-        }
-        Ok(list)
-    }).await
+async fn list_devices() -> Result<Vec<ConnectedDevice>, String> {
+    blocking(Keyboard::list).await
 }
 
 #[tauri::command]
@@ -117,10 +105,12 @@ async fn select_device(state: tauri::State<'_,Shared>, device_id: String) -> Res
     let state=state.inner().clone();
     blocking(move || {
         let mut session=state.lock().map_err(|e|e.to_string())?;
-        session.active_device = Some(device_id);
-        let kb=session.open_active()?;
+        let kb=Keyboard::open_target(Some(&device_id))?;
         let settings=kb.settings()?;
-        session.device_state_mut(&kb.uid).baseline.get_or_insert_with(||settings.lighting.clone());
+        if settings.capabilities.lighting_readback {
+            session.device_state_mut(&kb)?.baseline.get_or_insert_with(||settings.lighting.clone());
+        }
+        session.active_device=Some(kb.uid.clone());
         Ok(settings)
     }).await
 }
@@ -132,7 +122,9 @@ async fn read_settings(state: tauri::State<'_,Shared>) -> Result<Settings,String
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let kb=session.open_active()?;
         let settings=kb.settings()?;
-        session.device_state_mut(&kb.uid).baseline.get_or_insert_with(||settings.lighting.clone());
+        if settings.capabilities.lighting_readback {
+            session.device_state_mut(&kb)?.baseline.get_or_insert_with(||settings.lighting.clone());
+        }
         Ok(settings)
     }).await
 }
@@ -143,14 +135,12 @@ async fn apply_lighting(app:tauri::AppHandle, state:tauri::State<'_,Shared>, lig
     blocking(move || {
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
-        let current=keyboard.lighting()?;
-        let baseline=session.device_state_mut(&keyboard.uid).baseline.get_or_insert(current).clone();
-        zerokey::lighting_packet(&baseline)?;
-        let dir=app.path().app_data_dir().map_err(|e|e.to_string())?;
-        std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
-        let timestamp=SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e|e.to_string())?.as_nanos();
-        let recovery=dir.join(format!("iluminacion-original-{timestamp}.json"));
-        save_private(&recovery,&baseline)?;
+        zerokey::lighting_packet(&lighting)?;
+        if keyboard.spec.protocol.capabilities().lighting_readback {
+            let current=keyboard.lighting()?;
+            session.device_state_mut(&keyboard)?.baseline.get_or_insert_with(||current.clone());
+            remember(&app,&mut session,&keyboard,Undo::Lighting{lighting:current})?;
+        }
         keyboard.set_lighting(&lighting)
     }).await
 }
@@ -161,7 +151,8 @@ async fn restore_lighting(state:tauri::State<'_,Shared>) -> Result<Lighting,Stri
     blocking(move || {
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
-        let baseline=session.device_state_mut(&keyboard.uid).baseline.clone().ok_or("Primero lee el teclado")?;
+        keyboard.spec.protocol.require_readback()?;
+        let baseline=session.device_state_mut(&keyboard)?.baseline.clone().ok_or("Primero lee el teclado")?;
         keyboard.set_lighting(&baseline)
     }).await
 }
@@ -204,7 +195,7 @@ async fn set_key(app:tauri::AppHandle,state:tauri::State<'_,Shared>,profile:u8,f
         let original=keyboard.read_matrix(profile,fn_layer)?;
         let mut data=original.clone();
         data[slot as usize*4..slot as usize*4+4].copy_from_slice(&action);
-        remember(&app,&mut session,&keyboard.uid,Undo::Matrix{profile,fn_layer,data:original})?;
+        remember(&app,&mut session,&keyboard,Undo::Matrix{profile,fn_layer,data:original})?;
         keyboard.write_matrix(profile,fn_layer,&data)
     }).await
 }
@@ -215,8 +206,11 @@ async fn select_profile(app:tauri::AppHandle,state:tauri::State<'_,Shared>,profi
     blocking(move||{
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
-        let old=keyboard.settings()?.profile;
-        remember(&app,&mut session,&keyboard.uid,Undo::Profile{profile:old})?;
+        if profile>2 { return Err("Perfil inválido".into()); }
+        if keyboard.spec.protocol.capabilities().lighting_readback {
+            let old=keyboard.settings()?.profile;
+            remember(&app,&mut session,&keyboard,Undo::Profile{profile:old})?;
+        }
         keyboard.set_profile(profile)
     }).await
 }
@@ -237,9 +231,11 @@ async fn apply_colors(app:tauri::AppHandle,state:tauri::State<'_,Shared>,colors:
     blocking(move||{
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
-        let old=keyboard.read_colors()?;
-        let lighting=keyboard.lighting()?;
-        remember(&app,&mut session,&keyboard.uid,Undo::Colors{data:old,lighting})?;
+        if keyboard.spec.protocol.capabilities().lighting_readback {
+            let old=keyboard.read_colors()?;
+            let lighting=keyboard.lighting()?;
+            remember(&app,&mut session,&keyboard,Undo::Colors{data:old,lighting})?;
+        }
         keyboard.write_colors(&colors)
     }).await
 }
@@ -261,7 +257,7 @@ async fn save_macro(app:tauri::AppHandle,state:tauri::State<'_,Shared>,index:u8,
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
         let old=keyboard.read_macro(index)?;
-        remember(&app,&mut session,&keyboard.uid,Undo::Macro{index,data:old.raw})?;
+        remember(&app,&mut session,&keyboard,Undo::Macro{index,data:old.raw})?;
         keyboard.write_macro(index,repeat,&events)
     }).await
 }
@@ -272,24 +268,25 @@ async fn undo_last(app:tauri::AppHandle,state:tauri::State<'_,Shared>)->Result<S
     blocking(move||{
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
-        let undo=if let Some(ref undo)=session.device_state_mut(&keyboard.uid).undo{
-            undo.clone()
-        }else{
-            let dir=app.path().app_data_dir().map_err(|e|e.to_string())?.join("historial");
-            let path=std::fs::read_dir(dir).map_err(|_|"No hay cambios guardados para deshacer")?
-                .filter_map(|e|e.ok().map(|x|x.path()))
-                .filter(|p|p.extension().is_some_and(|e|e=="json"))
-                .max()
-                .ok_or("No hay cambios guardados para deshacer")?;
-            serde_json::from_slice::<Undo>(&std::fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?
+        keyboard.spec.protocol.require_readback()?;
+        let identity=keyboard.identity();
+        let stored=if let Some(stored)=session.device_state_mut(&keyboard)?.undo.clone() {
+            stored
+        } else {
+            let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("historial");
+            load_undo(&root,&identity,&session.session_id)?
         };
-        match undo{
+        // Validate memory records as well as disk records before sending USB data.
+        stored.record.validate(&identity,&session.session_id)?;
+        match stored.record.undo.clone(){
+            Undo::Lighting{lighting}=>{keyboard.set_lighting(&lighting)?;},
             Undo::Matrix{profile,fn_layer,data}=>{keyboard.write_matrix(profile,fn_layer,&data)?;},
             Undo::Colors{data,lighting}=>{keyboard.write_colors(&data)?;keyboard.set_lighting(&lighting)?;},
             Undo::Macro{index,data}=>{keyboard.write_macro_bytes(index,&data)?;},
             Undo::Profile{profile}=>{keyboard.set_profile(profile)?;},
         }
-        session.device_state_mut(&keyboard.uid).undo=None;
+        finish_undo(&stored)?;
+        session.device_state_mut(&keyboard)?.undo=None;
         Ok("Cambio anterior restaurado y verificado".into())
     }).await
 }

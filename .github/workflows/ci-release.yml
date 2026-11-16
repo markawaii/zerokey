@@ -54,6 +54,9 @@ jobs:
       - name: Verificar tipos Svelte/TypeScript y compilación web
         run: npm run build
 
+      - name: Comprobar capacidades y bloqueo de funciones no implementadas
+        run: npm test
+
       - name: Ejecutar pruebas unitarias de protocolo y codificación Rust
         run: cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked
 
