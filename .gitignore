@@ -3,3 +3,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 .svelte-kit/
+
+# Browser test artifacts
+playwright-report/
+test-results/

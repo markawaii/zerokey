@@ -1,12 +1,12 @@
 """Private-bus fixture. Never connects to the real system bus or HID devices."""
-import copy
 import os
 import sys
 from pathlib import Path
 from gi.repository import Gio, GLib
-assert os.environ['DBUS_SYSTEM_BUS_ADDRESS'] == os.environ['DBUS_SESSION_BUS_ADDRESS']
+assert os.environ.get('ZEROKEY_MOCK_DBUS') == '1'
+assert os.environ['DBUS_SYSTEM_BUS_ADDRESS'] != os.environ['DBUS_SESSION_BUS_ADDRESS']
 ROOT='/org/freedesktop/ratbag1'
-node=next(p.name for p in Path('/sys/class/hidraw').glob('hidraw*') if '0000046D:0000C094' in (p/'device/uevent').read_text())
+node='hidraw0'
 DEV=f'{ROOT}/device/{node}'
 P=[f'{ROOT}/profile/{node}/p{i}' for i in range(2)]
 R=[[f'{ROOT}/resolution/{node}/p{i}/r{j}' for j in range(2)] for i in range(2)]

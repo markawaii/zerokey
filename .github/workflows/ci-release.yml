@@ -32,7 +32,7 @@ jobs:
       - name: Instalar dependencias de sistema para HID
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libudev-dev libdbus-1-dev
+          sudo apt-get install -y pkg-config libudev-dev libdbus-1-dev dbus python3-gi
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -59,6 +59,25 @@ jobs:
 
       - name: Ejecutar pruebas unitarias de protocolo y codificación Rust
         run: cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked
+
+      - name: Probar ratbagd en un bus privado sin hardware
+        run: npm run test:mouse
+
+      - name: Instalar Chromium para pruebas de interfaz
+        run: npx playwright install --with-deps chromium
+
+      - name: Probar interfaz de desarrollo y producción
+        run: npm run check:ui && npx playwright test
+
+      - name: Guardar evidencia de interfaz
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
 
       - name: Verificar compilación de herramientas de diagnóstico
         run: cargo check --manifest-path src-tauri/Cargo.toml --no-default-features --examples --locked
@@ -96,6 +115,7 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libudev-dev \
+            libdbus-1-dev \
             rpm
 
       - name: Configurar Node.js
@@ -163,6 +183,7 @@ jobs:
       - name: Descargar paquetes compilados
         uses: actions/download-artifact@v4
         with:
+          pattern: zerokey-*-packages
           path: release-assets
           merge-multiple: true
 

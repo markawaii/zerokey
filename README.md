@@ -57,4 +57,4 @@ Las funciones que aún no están implementadas para tu modelo aparecen deshabili
 - **Quieres recuperar un cambio:** consulta [copias y recuperación](docs/USAGE.md#copias-de-seguridad-y-recuperación). Sin número de serie, solo se restauran cambios de la ejecución actual.
 - **Encontraste un error:** abre un [issue](https://github.com/markawaii/zerokey/issues) e indica modelo, sistema operativo y pasos para reproducirlo.
 
-Para compilar la aplicación o contribuir al código, consulta la [guía de desarrollo](docs/DEVELOPMENT.md). El [plan de evolución](docs/ROADMAP.md) recoge las prioridades de compatibilidad y colaboración con fabricantes.
+Para compilar la aplicación, consulta la [guía de desarrollo](docs/DEVELOPMENT.md). Para colaborar o validar hardware, consulta [cómo contribuir](CONTRIBUTING.md) y la [evidencia de compatibilidad](docs/COMPATIBILITY.md). El [plan de evolución](docs/ROADMAP.md) recoge las prioridades de compatibilidad y colaboración con fabricantes.

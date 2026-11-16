@@ -448,6 +448,8 @@ mod platform {
     struct Client {
         conn: Connection,
         owner: String,
+        hidraw_root: std::path::PathBuf,
+        power_supply_root: std::path::PathBuf,
     }
     fn err(e: impl std::fmt::Display) -> String {
         format!("ratbagd: {e}")
@@ -461,7 +463,17 @@ mod platform {
     }
     impl Client {
         fn connect() -> Result<Self> {
-            let conn = Connection::new_system().map_err(err)?;
+            Self::with_connection(
+                Connection::new_system().map_err(err)?,
+                "/sys/class/hidraw".into(),
+                "/sys/class/power_supply".into(),
+            )
+        }
+        fn with_connection(
+            conn: Connection,
+            hidraw_root: std::path::PathBuf,
+            power_supply_root: std::path::PathBuf,
+        ) -> Result<Self> {
             // Manager access activates the local D-Bus service if necessary.
             let manager =
                 conn.with_proxy(SERVICE, "/org/freedesktop/ratbag1", Duration::from_secs(5));
@@ -479,7 +491,46 @@ mod platform {
                 )
                 .method_call("org.freedesktop.DBus", "GetNameOwner", (SERVICE,))
                 .map_err(err)?;
-            Ok(Self { conn, owner })
+            Ok(Self {
+                conn,
+                owner,
+                hidraw_root,
+                power_supply_root,
+            })
+        }
+        fn status(&self, identity: &MouseIdentity) -> Result<MouseStatus> {
+            let device = self.validate(identity)?;
+            let battery = battery_at(&self.power_supply_root, device.serial.as_deref());
+            Ok(MouseStatus { device, battery })
+        }
+        fn apply(
+            &self,
+            identity: &MouseIdentity,
+            change: MouseChange,
+            root: &Path,
+            restoring: bool,
+        ) -> Result<MouseApplied> {
+            let before = self.read(identity)?;
+            let inverse = inverse(&before, &change, restoring)?;
+            let backup = backup(
+                root,
+                &MouseRecovery {
+                    version: 1,
+                    before,
+                    change: change.clone(),
+                    inverse: inverse.clone(),
+                },
+            )?;
+            self.stage(identity, &change)?;
+            let state = self.commit(identity)?;
+            if !confirms_change(&state, &change) {
+                return Err(format!("ratbagd did not confirm the requested mouse setting. Reload before continuing. Recovery copy: {backup}"));
+            }
+            Ok(MouseApplied {
+                state,
+                inverse,
+                backup,
+            })
         }
         fn proxy<'a>(&'a self, path: &'a str) -> Proxy<'a, &'a Connection> {
             self.conn
@@ -502,7 +553,7 @@ mod platform {
                 if !node.starts_with("hidraw") || !node[6..].chars().all(|c| c.is_ascii_digit()) {
                     continue;
                 }
-                let connection = fs::canonicalize(format!("/sys/class/hidraw/{node}/device"))
+                let connection = fs::canonicalize(self.hidraw_root.join(node).join("device"))
                     .map_err(err)?
                     .to_string_lossy()
                     .into_owned();
@@ -619,10 +670,7 @@ mod platform {
                     buttons,
                 });
             }
-            let battery = battery_at(
-                Path::new("/sys/class/power_supply"),
-                device.serial.as_deref(),
-            );
+            let battery = battery_at(&self.power_supply_root, device.serial.as_deref());
             Ok(MouseState {
                 device,
                 profiles,
@@ -783,12 +831,7 @@ mod platform {
         Client::connect()?.read(identity)
     }
     pub fn status(identity: &MouseIdentity) -> Result<MouseStatus> {
-        let device = Client::connect()?.validate(identity)?;
-        let battery = battery_at(
-            Path::new("/sys/class/power_supply"),
-            device.serial.as_deref(),
-        );
-        Ok(MouseStatus { device, battery })
+        Client::connect()?.status(identity)
     }
     pub fn apply(
         identity: &MouseIdentity,
@@ -796,28 +839,11 @@ mod platform {
         root: &Path,
         restoring: bool,
     ) -> Result<MouseApplied> {
-        let client = Client::connect()?;
-        let before = client.read(identity)?;
-        let inverse = inverse(&before, &change, restoring)?;
-        let backup = backup(
-            root,
-            &MouseRecovery {
-                version: 1,
-                before,
-                change: change.clone(),
-                inverse: inverse.clone(),
-            },
-        )?;
-        client.stage(identity, &change)?;
-        let state = client.commit(identity)?;
-        if !confirms_change(&state, &change) {
-            return Err(format!("ratbagd did not confirm the requested mouse setting. Reload before continuing. Recovery copy: {backup}"));
-        }
-        Ok(MouseApplied {
-            state,
-            inverse,
-            backup,
-        })
+        Client::connect()?.apply(identity, change, root, restoring)
+    }
+    #[cfg(test)]
+    mod integration {
+        include!("mouse_integration_test.rs");
     }
 }
 #[cfg(target_os = "linux")]

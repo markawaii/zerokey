@@ -121,23 +121,55 @@ Borrador de primer mensaje, para adaptar y revisar antes de enviar:
 - Informar a proyectos de los que dependemos de los fallos y mejoras de sus controladores cuando corresponda. Medir periódicamente qué dependencias y versiones se han probado.
 - Mantener las guías para usuarios breves; las limitaciones técnicas, protocolos y resultados detallados pertenecen a la documentación y fichas de soporte.
 
-## Orden inmediato de ejecución
+## Entregas de software y avance
 
-| Orden | Trabajo | Prioridad | Criterio de cierre |
-| --- | --- | --- | --- |
-| 1 | Elegir licencia general | P0 | Decisión del propietario y archivo publicado; alcance de imágenes separado |
-| 2 | Crear matriz de evidencia y fichas del X85/Superlight | P0 | Funciones y conexiones pendientes distinguidas de las comprobadas |
-| 3 | Publicar guía de contribución y plantillas | P0 | Una persona puede solicitar un dispositivo o preparar una PR sin instrucciones privadas |
-| 4 | Versionar pruebas de interfaz y aislar fixture D-Bus | P0 | Ejecución documentada y reproducible en un equipo sin periféricos |
-| 5 | Comprobar Superlight con receptor y una segunda unidad | P1 | Informe por conexión; cambios y recuperación verificados cuando se disponga del hardware |
-| 6 | Separar módulos de interfaz y definir contrato de controlador | P1 | Dispositivos actuales pasan las mismas pruebas y existe un ejemplo de incorporación |
-| 7 | Seleccionar teclado y ratón piloto | P1 | Unidad/probador disponibles, alcance y responsable registrados |
-| 8 | Preparar presentación y propuesta para fabricantes | P1 | Material en inglés, evidencia pública y petición concreta listos para revisión |
-| 9 | Completar dos incorporaciones piloto | P1 | Funciones anunciadas probadas; revisión externa cuando haya colaborador disponible |
-| 10 | Consolidar una release estable y prioridades siguientes | P1 | Instalación reproducible, matriz actualizada y responsables de mantenimiento |
-| 11 | Editor completo de macros del ratón, importación de configuraciones y nuevas categorías | P2 | Alcance definido después de estabilizar compatibilidad y recuperación |
+### Entrega 1 — Base implementada y comprobada localmente
 
-La implementación de este plan puede empezar por los puntos 1–4. La licencia y el canal público de contacto son decisiones del propietario; el receptor y las nuevas unidades son dependencias físicas. Preparar una propuesta no autoriza a enviar mensajes ni a formalizar acuerdos.
+- [x] Hacer portable la prueba D-Bus del ratón con HID/sysfs sintéticos y bus privado, sin debilitar la identidad en producción.
+- [x] Versionar pruebas de interfaz para desarrollo y producción: selección, desconexión, solo lectura, idiomas, cabeceras y selección RGB.
+- [x] Configurar CI para ejecutar ambas suites y conservar evidencia de interfaz.
+- [ ] Confirmar la primera ejecución de estas nuevas comprobaciones en GitHub Actions.
+- [x] Preparar [guía de contribución](../CONTRIBUTING.md), plantillas y [matriz de evidencia](COMPATIBILITY.md).
+
+**Validación local (2026-11-16):** compilación web sin errores ni advertencias, 27 pruebas Rust, 9 TypeScript, 10 de interfaz y una integración D-Bus aislada superadas. Chromium local seleccionado con la variable documentada; CI instala su versión correspondiente. No se ejecutaron escrituras en hardware para esta entrega.
+
+**Cierre:** comandos documentados que pasan sin periféricos y estado de soporte explícito. La licencia general sigue pendiente de la decisión del propietario; no impide preparar las pruebas y documentos.
+
+### Entrega 2 — Capacidades y contrato de controladores
+
+1. Inventariar funciones y separar disponibilidad, lectura, escritura y confirmación; incluir pantalla, perfiles, recuperación, DPI y frecuencia.
+2. Introducir un contrato interno mínimo en Rust para identidad, capacidades, lectura, validación, aplicación y recuperación. Empezar con los protocolos actuales y mantener el registro estático de modelos.
+3. Añadir pruebas que impidan anunciar funciones que un controlador no implementa. Adaptar la interfaz de forma gradual y mantener sus flujos existentes.
+
+**Cierre:** dos protocolos existentes cumplen el contrato y pasan las regresiones; un dispositivo puede añadirse con un descriptor/controlador y pruebas, sin condiciones específicas repartidas por la interfaz. No requiere un SDK ni plugins binarios externos.
+
+### Entrega 3 — Mantenimiento y diagnóstico
+
+- Extraer de `App.svelte` el hub y después los espacios de teclado/iluminación/pantalla, en cambios pequeños con las mismas pruebas.
+- Añadir un diagnóstico exportable de solo lectura, sin números de serie ni rutas personales por defecto y sin envío automático.
+- Revisar cierre/reinicio durante escrituras y recuperación de errores, con pruebas de fallos e interrupciones antes de ampliar funciones.
+
+**Cierre:** responsabilidades separadas, diagnóstico revisable y comportamiento de interrupciones documentado y probado. Las pruebas nativas siguen siendo independientes de las de navegador.
+
+### Entrega 4 — Pilotos de compatibilidad y fabricantes
+
+- Crear una guía de incorporación y un ejemplo basado en un controlador existente.
+- Seleccionar un teclado y un ratón adicionales según disponibilidad, reutilización de protocolo, demanda y responsable de pruebas.
+- Preparar una presentación breve en inglés con la evidencia real y una petición concreta de documentación, muestra o contribución técnica.
+
+**Cierre de preparación por software:** guía, fixtures, documentación y propuesta revisables. **Cierre de compatibilidad:** validación física por modelo/revisión/conexión, restauración y persistencia registradas. No se declara soporte por compilar o aparecer en ratbagd.
+
+### Dependencias externas
+
+| Dependencia | Acción necesaria |
+| --- | --- |
+| Licencia general | El propietario elige condiciones y se publica el archivo; imágenes por separado |
+| Superlight inalámbrico | Disponer del receptor para comprobar su conexión y recuperación |
+| LK67, GK61X y nuevos modelos | Unidad o probador que complete la ficha física |
+| Validación Windows | Equipo y periféricos para repetir las pruebas por función |
+| Colaboración de marcas | Aceptación de la propuesta y alcance acordado; no hay acuerdos confirmados |
+
+Preparar materiales no autoriza enviar mensajes ni formalizar acuerdos. Se mantienen como máximo dos incorporaciones de dispositivos activas. El editor completo de macros del ratón, configuraciones compartidas y nuevas categorías quedan después de esta base.
 
 ## Cómo medir el avance
 

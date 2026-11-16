@@ -1,0 +1,29 @@
+name: Device support or physical test
+description: Propose an exact model or report hardware validation.
+title: "[Device] "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Exact model and revision
+    validations:
+      required: true
+  - type: textarea
+    id: identity
+    attributes:
+      label: Device and environment
+      description: VID:PID, receiver ID if relevant, firmware (or unknown), OS and connection. Exclude serial numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Functions and available hardware
+      description: Which functions do you need? Can you test the device? Link public protocol documentation or relevant existing drivers.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Physical test report, if available
+      description: Use the template in docs/COMPATIBILITY.md. Distinguish observed hardware results from simulations; record restoration and persistence.

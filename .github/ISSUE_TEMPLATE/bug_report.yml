@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible problem with ZeroKey.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: ZeroKey version/commit, OS, exact device model/revision, firmware if known and connection. Do not include serial numbers or personal paths.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the initial state, action, expected result and actual result.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and recovery
+      description: Relevant screenshots/errors and whether the original configuration was restored. Review logs before attaching them.

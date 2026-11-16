@@ -1,0 +1,24 @@
+name: Manufacturer collaboration
+description: Propose a technical pilot, documentation, samples or engineering contributions.
+title: "[Collaboration] "
+body:
+  - type: input
+    id: organization
+    attributes:
+      label: Organization and role
+    validations:
+      required: true
+  - type: textarea
+    id: pilot
+    attributes:
+      label: Proposed model and scope
+      description: Exact model/revision, operating systems, connection and initial functions.
+    validations:
+      required: true
+  - type: textarea
+    id: contribution
+    attributes:
+      label: Available contributions
+      description: Hardware/receiver, publicly usable protocol documentation, engineering time, revision testing or authorized product images. Do not post confidential documents or shipping details.
+    validations:
+      required: true
