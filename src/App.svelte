@@ -3,7 +3,7 @@ import {onMount} from 'svelte';
 import MouseWorkspace from './MouseWorkspace.svelte';
 import MouseImage from './MouseImage.svelte';
 import {type MouseDevice,type MouseDiscovery,demoMouse,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
-import githubLogo from './assets/github.svg';
+import HeaderTools from './HeaderTools.svelte';
 import x85Lavender from './assets/x85-pro-lavender-cutout.png';
 import gk61BluePink from './assets/gk61-blue-pink-cutout.png';
 import lk67Blue from './assets/lk67-blue-cutout.png';
@@ -280,12 +280,6 @@ async function loadSection(){
   if(section==='keys'){matrix=await call<number[]>('read_matrix',{profile:settings.profile,fnLayer});loadAction();}
   if(section==='macros'){const m=await call<MacroData>('read_macro',{index:macroIndex});events=m.events;repeat=m.repeat||1;macroEditable=m.editable;}
   if(section==='screen'){await refreshScreenImages();if(!screenBytes.length)await showSavedScreen(screenSlot);}
-}
-
-async function openRepository(event:MouseEvent){
-  if(!desktop)return;
-  event.preventDefault();
-  try{await invoke('open_repository');}catch(e){error=t(String(e));}
 }
 
 async function scanDevices(silent=false){
@@ -685,21 +679,7 @@ onMount(()=>{
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4" stroke-linecap="round"/></svg>
         <input type="search" bind:value={deviceSearch} aria-label={t('Search devices')} placeholder={t('Search devices')} autocomplete="off"/>
       </label>
-      <div class="hub-tools">
-        <label class="language-picker" title={t("Idioma de la aplicación")}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>
-          <select aria-label={t("Idioma de la aplicación")} bind:value={locale}>
-            <option value="en">English</option>
-            <option value="es">Español</option>
-          </select>
-          <svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </label>
-      <a class="repo-link" href="https://github.com/markawaii/zerokey" target="_blank" rel="noopener noreferrer" onclick={openRepository} title={t("Abrir el repositorio en GitHub")}>
-        <img src={githubLogo} alt="" width="16" height="16"/>
-        <span>GitHub</span>
-        <svg class="external-arrow" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-      </div>
+      <div class="hub-tools"><HeaderTools bind:locale onerror={message=>{error=message;}}/></div>
     </header>
 
     <div class="hub-content">
@@ -781,7 +761,7 @@ onMount(()=>{
 
     <button class="device-switch-btn" onclick={backToHub} disabled={busy||recording} title={t("Cambiar de teclado")}>
       <span class="back-arrow">‹</span>
-      <i class="online-dot"></i>
+      <i class="online-dot" class:offline-dot={virtualMode||offlineMode}></i>
       <strong>{settings?.model_name??t("Dispositivos")}</strong>
     </button>
 
@@ -829,14 +809,6 @@ onMount(()=>{
       </div>
 
       <div class="header-actions">
-        <label class="language-picker" title={t("Idioma de la aplicación")}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>
-          <select aria-label={t("Idioma de la aplicación")} bind:value={locale}>
-            <option value="en">English</option>
-            <option value="es">Español</option>
-          </select>
-          <svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </label>
         <div class="profiles" aria-label={t("Perfil del teclado")}>
           <span>{t("PERFIL")}</span>
           {#each [0,1,2] as p}
@@ -852,12 +824,7 @@ onMount(()=>{
           {/each}
         </div>
 
-        <span class="status" class:connected={settings!==null&&!virtualMode}>
-          <i></i>
-          {settings&&!virtualMode?'USB':busy?'…':'Offline'}
-        </span>
-
-
+        <HeaderTools bind:locale onerror={message=>{error=message;}}/>
       </div>
     </header>
 

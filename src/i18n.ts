@@ -4,6 +4,7 @@ export const LOCALE_STORAGE_KEY = 'zerokey.language';
 // Spanish source messages and their English equivalents. Device names,
 // physical key legends and user-provided filenames are left unchanged.
 export const messages: Record<string, string> = {
+  "Controles de la aplicación": "App controls",
   "Desconectados": "Disconnected devices",
   "Buscar dispositivos": "Search devices",
   "No hay dispositivos que coincidan": "No matching devices",
