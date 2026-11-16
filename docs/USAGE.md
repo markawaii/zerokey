@@ -130,3 +130,29 @@ El reloj de la vista previa muestra la hora local del PC. Para enviarla al tecla
 Después de completar un envío, ZeroKey limpia el formulario y muestra la última imagen enviada a esa ranura. La galería distingue dos destinos, **Imagen** y **GIF animado**, y permite abrir la última copia de cada uno; **Cerrar vista previa** vuelve a la vista local del reloj sin modificar la pantalla física.
 
 Las copias se conservan en el directorio de datos de la aplicación, dentro de `screen-images/`, separadas por identidad del teclado. Son registros locales de transferencias completadas: no leen ni verifican el contenido actual de la memoria del teclado. Las imágenes enviadas antes de esta función o desde otros programas no aparecen automáticamente; para registrarlas, hay que seleccionar y enviar el archivo original desde ZeroKey.
+
+## Logitech G PRO X Superlight en Linux
+
+ZeroKey utiliza el servicio local `ratbagd` de libratbag, mediante D-Bus. No requiere instalar Piper, crear cuentas ni conectarse a servidores externos.
+
+```bash
+# Fedora
+sudo dnf install libratbag-ratbagd
+
+# Debian / Ubuntu
+sudo apt install ratbagd
+```
+
+El servicio se activa mediante D-Bus cuando la aplicación lo consulta. Conecta el ratón, abre **Mis dispositivos** y selecciona **PRO X SUPERLIGHT**. El soporte actual reconoce los modelos HID++ `usb:046d:c094:0` y `usb:046d:4093:0`; se verificó la lectura física por cable del primero. La configuración de ratones aún no está implementada en Windows.
+
+- **Rendimiento:** elegir el perfil que se quiere editar, cambiar sus niveles de DPI y su frecuencia de sondeo utilizando únicamente los valores que informa el dispositivo. Seleccionar un perfil para editarlo no lo activa automáticamente.
+- **Botones:** ver las asignaciones y macros existentes, asignar clics, acciones DPI/perfil, controles multimedia o atajos de teclado. Guardar cambia únicamente el botón seleccionado. El clic principal está protegido.
+- **Apariencia:** elegir la imagen negra o blanca del Superlight. Es una preferencia visual guardada en ese PC, sin efecto sobre el hardware.
+- **Perfiles deshabilitados:** ZeroKey conserva el estado informado por ratbagd, incluso si un perfil figura activo y deshabilitado a la vez. Es necesario habilitarlo explícitamente antes de editarlo; no se reemplazan sus asignaciones automáticamente.
+- **Copias y deshacer:** se guarda una copia privada en `mouse-history/` antes de cada escritura. **Deshacer último cambio** restaura la operación anterior de la misma ejecución y conexión. Las copias en disco conservan la configuración previa, pero no tienen un importador general.
+
+Los cambios se envían al pulsar **Guardar**, **Activar** o **Habilitar**. `ratbagd` escribe de forma asíncrona; ZeroKey comprueba errores de resincronización durante la operación y vuelve a leer el estado del servicio. El mensaje de envío no sustituye la comprobación física del ratón. Si se desconecta, cambia la conexión o se reinicia ratbagd, vuelve a seleccionarlo en Mis dispositivos.
+
+### Vista del X85 Pro
+
+La vista **Foto / Esquema** permite seleccionar las mismas 81 teclas sobre la imagen blanca y morada o sobre el dibujo. En **Iluminación → Por tecla**, los bordes muestran el color RGB y puedes seleccionar grupos, usar Shift o arrastrar para pintar. En **Teclas**, selecciona una tecla para editar su función; la pantalla de la foto abre su configuración.

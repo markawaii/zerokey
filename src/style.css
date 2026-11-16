@@ -1864,3 +1864,77 @@ hr {
 
 .screen-destination { width: 100%; height: 32px; border: 1px solid var(--border-bright); border-radius: 7px; background: var(--surface-input); color: #f0f4f8; padding: 0 9px; font-size: 11px; }
 .screen-destination-hint { display: block; margin-top: 6px; color: var(--muted); line-height: 1.4; }
+
+/* Superlight configuration uses the same surfaces and controls as keyboards. */
+.mouse-hub-card .mini-board-wrap { display: grid; place-items: center; min-height: 128px; }
+.mouse-hub-card .hub-card-label { flex-wrap: wrap; }
+.mouse-service-note { max-width: 620px; margin-top: 18px; }
+.mouse-service-note p { margin: 8px 0; color: var(--muted); font-size: 12px; }
+.mouse-service-note code,.mouse-service-note small { display: block; font-size: 11px; overflow-wrap: anywhere; margin-top: 5px; }
+.mouse-service-note small { color: var(--muted); }
+.mouse-notice { position: static !important; display: flex; margin-bottom: 14px; box-shadow: none; }
+.mouse-profile-bar { display: flex; align-items: end; gap: 16px; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; }
+.mouse-profile-bar > div:first-child { min-width: 220px; }
+.mouse-profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mouse-performance-grid { display: grid; grid-template-columns: minmax(220px,.7fr) minmax(0,1.3fr); gap: 14px; }
+.mouse-overview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(ellipse at 50% 35%,#142737,var(--surface) 65%); }
+.mouse-overview h2 { letter-spacing: 1px; }
+.mouse-overview > p { color: var(--muted); font-size: 11px; }
+.mouse-stats { display: flex; width: 100%; gap: 8px; justify-content: space-around; padding-top: 16px; border-top: 1px solid var(--border); }
+.mouse-stats > div { display: flex; flex-direction: column; gap: 7px; align-items: center; }
+.mouse-stats small { color: var(--muted); }
+.mouse-stats strong { font-family: var(--mono); font-size: 18px; }
+.mouse-stats strong span { color: var(--muted); font-size: 11px; }
+.mouse-controls-stack { display: grid; gap: 14px; }
+.mouse-section-heading { display: flex; align-items: center; justify-content: space-between; }
+.mouse-section-heading > span { color: var(--cyan); font-size: 11px; font-family: var(--mono); }
+.mouse-help { margin: 10px 0 14px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.mouse-dpi-levels { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; margin: 14px 0; }
+.mouse-dpi-levels button { display: flex; flex-direction: column; gap: 8px; background: var(--surface-input); border: 1px solid var(--border); border-radius: 7px; padding: 10px 5px; }
+.mouse-dpi-levels button.chosen { border-color: var(--cyan); background: #00b8fc0c; }
+.mouse-dpi-levels small { color: var(--muted); font-size: 9px; }
+.mouse-dpi-levels strong { font-family: var(--mono); font-size: 13px; }
+.mouse-buttons-grid { display: grid; grid-template-columns: minmax(230px,.8fr) minmax(0,1.2fr); gap: 14px; }
+.mouse-button-list { display: grid; gap: 8px; margin-top: 14px; }
+.mouse-button-list > button { display: flex; gap: 12px; align-items: center; border: 1px solid var(--border); background: var(--surface-input); border-radius: 8px; padding: 12px; text-align: left; }
+.mouse-button-list > button.chosen { border-color: var(--cyan); background: #00b8fc0c; }
+.mouse-button-list > button > span:last-child { display: flex; flex-direction: column; gap: 4px; }
+.mouse-button-list strong { font-size: 12px; }
+.mouse-button-list small { color: var(--muted); }
+.mouse-button-number { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 6px; background: #00b8fc12; color: var(--cyan); font-family: var(--mono); }
+.mouse-macro-preview { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 7px; }
+.mouse-macro-preview span { font-family: var(--mono); font-size: 11px; color: #c8d6e8; }
+.mouse-shortcut { margin-top: 14px; }
+.mouse-shortcut .modifiers { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+@media (max-width: 1050px) { .mouse-performance-grid,.mouse-buttons-grid { grid-template-columns: 1fr; }  }
+@media (max-width: 480px) { .mouse-profile-bar { align-items: stretch; } .mouse-profile-bar > div:first-child { min-width: 0; width: 100%; } .mouse-dpi-levels { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+
+.mouse-colors { display: flex; align-items: center; gap: 8px; }
+.mouse-colors button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--border); background: var(--surface-input); border-radius: 7px; color: var(--muted); font-size: 11px; }
+.mouse-colors button.chosen { color: #f0f4f8; border-color: var(--cyan); }
+.mouse-colors i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #8490a5; }
+.mouse-colors .black { background: #202227; }
+.mouse-colors .white { background: #e4e7eb; }
+
+.keyboard-cover { height: 128px; padding: 10px; overflow: hidden; background: var(--surface-input); }
+.keyboard-cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* X85 photo hotspots follow the same USB slot selection as the diagram. */
+.keyboard-view-switch { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-input); }
+.keyboard-view-switch button { border: 0; border-radius: 5px; padding: 5px 10px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
+.keyboard-view-switch button.active { color: #f0f4f8; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.board.photo-board { aspect-ratio: 1774 / 887; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.keyboard-photo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.photo-board .physical-key,
+.stealth-board .photo-board .physical-key.dark,
+.stealth-board .photo-board .physical-key.accent { padding: 0; background: transparent; border: 1px solid color-mix(in srgb, var(--led) 48%, transparent); border-radius: 3px; box-shadow: inset 0 -2px 4px color-mix(in srgb, var(--led) 55%, transparent); color: #fff; }
+.photo-board .physical-key .key-legend { visibility: hidden; }
+.photo-board .physical-key .key-top { justify-content: flex-end; padding-bottom: 4px; }
+.photo-board .physical-key small { max-width: 100%; padding: 2px 3px; margin: 0; border-radius: 2px; background: #111927; color: #fff; font-size: 8px; line-height: 1.2; }
+.photo-board .physical-key.remapped { border-color: #007ea8; }
+.photo-board .physical-key.selected { outline: 2px solid #007ea8; outline-offset: 1px; box-shadow: inset 0 0 0 1px #fff, 0 0 0 3px #fff; z-index: 4; }
+.photo-board .physical-key:hover:not(:disabled), .photo-board .physical-key:focus-visible { background: #00b8fc26; outline: 2px solid #007ea8; outline-offset: 0; z-index: 5; }
+.photo-board .physical-key > i { bottom: 1px; left: 8%; width: 84%; height: 2px; }
+.photo-board .mini-screen { left: 89.4%; top: 66.8%; width: 4.6%; height: 8.4%; border-color: #243044; border-radius: 1px; padding: 1px; }
+.photo-board .mini-screen strong { font-size: clamp(6px, .7vw, 10px); }
+.photo-board .mini-screen > span, .photo-board .mini-screen small { font-size: 4px; }

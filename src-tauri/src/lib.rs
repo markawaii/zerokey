@@ -2,6 +2,7 @@ use hidapi::{HidApi, HidDevice};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::{Mutex, OnceLock}, thread, time::Duration};
 pub mod advanced;
+pub mod mouse;
 pub mod safety;
 pub mod screen;
 pub mod screen_archive;

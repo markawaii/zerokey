@@ -4598,6 +4598,7 @@ name = "zerokey"
 version = "0.2.0"
 dependencies = [
  "chrono",
+ "dbus",
  "hidapi",
  "image",
  "serde",

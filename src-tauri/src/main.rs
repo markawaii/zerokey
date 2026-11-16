@@ -29,12 +29,13 @@ struct Session {
     active_device: Option<String>,
     devices: HashMap<String, DeviceSession>,
     session_id: String,
+    mouse_undo: HashMap<String,zerokey::mouse::MouseChange>,
 }
 
 impl Default for Session {
     fn default() -> Self {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
-        Self { active_device: None, devices: HashMap::new(), session_id: format!("{}-{now}", std::process::id()) }
+        Self { active_device: None, devices: HashMap::new(), session_id: format!("{}-{now}", std::process::id()), mouse_undo:HashMap::new() }
     }
 }
 
@@ -360,6 +361,45 @@ async fn upload_screen(app:tauri::AppHandle,state:tauri::State<'_,Shared>,bytes:
 }
 
 #[tauri::command]
+async fn list_mice()->Result<zerokey::mouse::MouseDiscovery,String>{blocking(||Ok(zerokey::mouse::discovery())).await}
+#[derive(serde::Serialize)]
+struct MouseReadResult {#[serde(flatten)] state:zerokey::mouse::MouseState,can_undo:bool}
+#[tauri::command]
+async fn read_mouse(state:tauri::State<'_,Shared>,device:zerokey::mouse::MouseIdentity)->Result<MouseReadResult,String>{
+    let state=state.inner().clone();
+    blocking(move||{
+        let session=state.lock().map_err(|e|e.to_string())?;
+        Ok(MouseReadResult{state:zerokey::mouse::read(&device)?,can_undo:session.mouse_undo.contains_key(&device.key()?)})
+    }).await
+}
+#[derive(serde::Serialize)]
+struct MouseChangeResult {state:zerokey::mouse::MouseState,backup:String}
+#[tauri::command]
+async fn apply_mouse_change(app:tauri::AppHandle,state:tauri::State<'_,Shared>,device:zerokey::mouse::MouseIdentity,change:zerokey::mouse::MouseChange)->Result<MouseChangeResult,String>{
+    let state=state.inner().clone();
+    blocking(move||{
+        let mut session=state.lock().map_err(|e|e.to_string())?;
+        let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("mouse-history");
+        let applied=zerokey::mouse::apply(&device,change,&root,false)?;
+        session.mouse_undo.insert(device.key()?,applied.inverse);
+        Ok(MouseChangeResult{state:applied.state,backup:applied.backup})
+    }).await
+}
+#[tauri::command]
+async fn undo_mouse_change(app:tauri::AppHandle,state:tauri::State<'_,Shared>,device:zerokey::mouse::MouseIdentity)->Result<MouseChangeResult,String>{
+    let state=state.inner().clone();
+    blocking(move||{
+        let mut session=state.lock().map_err(|e|e.to_string())?;
+        let key=device.key()?;
+        let change=session.mouse_undo.get(&key).cloned().ok_or("No mouse change to undo in this app session.")?;
+        let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("mouse-history");
+        let applied=zerokey::mouse::apply(&device,change,&root,true)?;
+        session.mouse_undo.remove(&key);
+        Ok(MouseChangeResult{state:applied.state,backup:applied.backup})
+    }).await
+}
+
+#[tauri::command]
 async fn open_repository() -> Result<(),String> {
     blocking(|| {
         let url="https://github.com/markawaii/zerokey";
@@ -379,6 +419,10 @@ fn main() {
     tauri::Builder::default().manage(Arc::new(Mutex::new(Session::default())))
         .invoke_handler(tauri::generate_handler![
             list_devices,
+            list_mice,
+            read_mouse,
+            apply_mouse_change,
+            undo_mouse_change,
             open_repository,
             grant_usb_access,
             select_device,

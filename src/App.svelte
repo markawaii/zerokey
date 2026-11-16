@@ -1,6 +1,11 @@
 <script lang="ts">
 import {onMount} from 'svelte';
+import MouseWorkspace from './MouseWorkspace.svelte';
+import MouseImage from './MouseImage.svelte';
+import {type MouseDevice,type MouseDiscovery,demoMouse,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
 import githubLogo from './assets/github.svg';
+import x85Lavender from './assets/x85-pro-lavender-cutout.png';
+import x85PhotoLayout from './x85-photo-layout.json';
 import {translate, readLocale, LOCALE_STORAGE_KEY, type Locale} from './i18n';
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
@@ -57,12 +62,16 @@ function screenSlotName(slot:number){return slot===0?t('Imagen'):t('GIF animado'
 let currentTime=$state(new Date());
 const localTime=$derived([currentTime.getHours(),currentTime.getMinutes()].map(value=>String(value).padStart(2,'0')).join(':'));
 
-let view=$state<'hub'|'workspace'>('hub');
+let view=$state<'hub'|'workspace'|'mouse'>('hub');
+let mice=$state<MouseDevice[]>([]),mouseServiceError=$state(''),selectedMouse=$state<MouseDevice|null>(null);
+let mouseColor=$state(readMouseColor());
+$effect(()=>{try{localStorage.setItem(MOUSE_COLOR_KEY,mouseColor);}catch{}});
 let virtualMode=$state(urlPreview);
 let devices=$state<ConnectedDevice[]>([]);
 let section=$state<Section>('lighting'),settings=$state<Settings|null>(null),busy=$state(false),message=$state(''),error=$state('');
 let lightTab=$state('effects'),mode=$state(15),speed=$state(2),brightness=$state(3),rainbow=$state(true),effectColor=$state('#00b8fc');
 let colors=$state<number[]>([]),selected=$state<number[]>([0]),brush=$state('#00b8fc'),dirtyColors=$state(false);
+let photoView=$state(true);
 let stealthCaps=$state(true),paintOnClick=$state(true),isDragging=$state(false);
 let matrix=$state<number[]>([]),fnLayer=$state(false),keySlot=$state(0),actionType=$state('key'),target=$state(41),modifiers=$state<number[]>([]),media=$state(0xcd),mouse=$state(240),assignMacro=$state(0),playback=$state(0);
 let macroIndex=$state(0),repeat=$state(1),events=$state<MacroEvent[]>([]),macroEditable=$state(true),newKey=$state(4),recording=$state(false),recordTime=0;
@@ -74,6 +83,16 @@ const screenPreviewPlacement=$derived(screenUrl?screenPlacement:savedScreenPlace
 const capabilities=$derived(settings?.capabilities??NO_CAPABILITIES);
 const activeSpec=$derived(getModelSpec(settings?.model_id));
 const layout=$derived(activeSpec.layout);
+const hasPhoto=$derived(activeSpec.model_id==='x85-pro');
+const showPhoto=$derived(hasPhoto&&photoView);
+// Photo coordinates are visual only; USB slots and HID codes stay in the device layout.
+function keyBounds(key:typeof layout[number]){
+  if(showPhoto){
+    const rect=x85PhotoLayout[key.code as keyof typeof x85PhotoLayout];
+    return {left:rect.x/1774*100,top:rect.y/887*100,width:rect.width/1774*100,height:rect.height/887*100};
+  }
+  return {left:(key.x+15)/8,top:(key.y+10)/3.3,width:key.width/8,height:key.height/3.3};
+}
 const hasScreen=$derived(settings?settings.has_screen:activeSpec.has_screen);
 const hasKnob=$derived(settings?settings.has_knob:activeSpec.has_knob);
 const fnSlot=$derived(settings?settings.fn_slot:activeSpec.fn_slot);
@@ -253,9 +272,18 @@ async function scanDevices(silent=false){
   if(busy&&!silent)return;
   try{
     if(desktop&&!urlPreview){
-      devices=await invoke<ConnectedDevice[]>('list_devices');
+      const results=await Promise.allSettled([invoke<ConnectedDevice[]>('list_devices'),invoke<MouseDiscovery>('list_mice')]);
+      if(results[0].status==='fulfilled')devices=results[0].value;
+      else if(!silent)error=t(String(results[0].reason));
+      if(results[1].status==='fulfilled'){
+        mice=results[1].value.devices;
+        mouseServiceError=results[1].value.present&&!results[1].value.available?(results[1].value.error??'ratbagd is unavailable.'):'';
+      }else{mice=[];mouseServiceError=t('Mouse discovery is unavailable. Restart ZeroKey after updating.');}
+
     }else{
       devices=structuredClone(demoDevices);
+      mice=[structuredClone(demoMouse)];
+      mouseServiceError='';
     }
   }catch(e){
     if(!silent)error=t(String(e));
@@ -326,6 +354,8 @@ async function openDevice(dev:ConnectedDevice){
   });
 }
 
+function openMouse(device:MouseDevice){if(busy)return;selectedMouse=device;view='mouse';}
+
 function backToHub(){
   if(busy||recording)return;
   message='';
@@ -346,6 +376,14 @@ function chooseKey(slot:number,shift=false){
   }else{
     keySlot=slot;
     loadAction();
+  }
+}
+function startKeyDrag(slot:number){
+  isDragging=true;
+  // Include the starting key when a drag ends over a different key.
+  if(!busy&&settings&&section==='lighting'&&lightTab==='perkey'&&paintOnClick&&colors.length===384){
+    colors.splice(slot*3,3,...rgb(brush));
+    dirtyColors=true;
   }
 }
 function handleKeyHover(slot:number){
@@ -581,7 +619,7 @@ onMount(()=>{
 });
 </script>
 
-<svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):(settings?.model_name??t("Configurador"))}</title></svelte:head>
+<svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):view==='mouse'?(selectedMouse?.name??'Superlight'):(settings?.model_name??t("Configurador"))}</title></svelte:head>
 
 {#if view === 'hub'}
   <div class="hub-shell">
@@ -614,12 +652,16 @@ onMount(()=>{
 
     <div class="hub-content">
       <h1>{t("Mis dispositivos")}</h1>
+      {#if mouseServiceError}<div class="panel mouse-service-note" role="status"><strong>{t('Logitech mouse detected')}</strong><p>{t('Mouse configuration requires the local ratbagd service on Linux.')}</p><code>Fedora: sudo dnf install libratbag-ratbagd</code><code>Debian / Ubuntu: sudo apt install ratbagd</code><small>{mouseServiceError}</small></div>{/if}
 
-      {#if devices.length > 0}
+      {#if devices.length > 0||mice.length > 0}
         <div class="hub-grid">
           {#each devices as dev}
             {@const spec = getModelSpec(dev.model_id)}
             <button class="hub-card" onclick={()=>openDevice(dev)} disabled={busy}>
+              {#if dev.model_id==='x85-pro'}
+                <div class="mini-board-wrap keyboard-cover"><img src={x85Lavender} alt="Attack Shark X85 Pro Lavender"/></div>
+              {:else}
               <div class="mini-board-wrap">
                 <div class="mini-board">
                   {#each spec.layout as k}
@@ -640,6 +682,7 @@ onMount(()=>{
                   {/if}
                 </div>
               </div>
+              {/if}
 
               <div class="hub-card-label">
                 <span class="hub-name">
@@ -650,6 +693,12 @@ onMount(()=>{
               </div>
             </button>
           {/each}
+          {#each mice as mouseDevice}
+            <button class="hub-card mouse-hub-card" disabled={busy} onclick={()=>openMouse(mouseDevice)}>
+              <div class="mini-board-wrap"><MouseImage compact color={mouseColor}/></div>
+              <div class="hub-card-label"><span class="hub-name"><i class="online-dot"></i>PRO X SUPERLIGHT</span><small>{t('Mouse')}</small></div>
+            </button>
+          {/each}
         </div>
       {:else}
         <div class="hub-empty">
@@ -658,6 +707,8 @@ onMount(()=>{
       {/if}
     </div>
   </div>
+{:else if view==='mouse'&&selectedMouse}
+  <MouseWorkspace device={selectedMouse} bind:locale bind:color={mouseColor} onback={backToHub} preview={urlPreview||!desktop}/>
 {:else}
 <div class="shell">
   <aside>
@@ -824,6 +875,13 @@ onMount(()=>{
                 {t("Pintar al tocar")}
               </button>
             {/if}
+            {#if hasPhoto}
+              <div class="keyboard-view-switch" role="group" aria-label={t("Vista del teclado")}>
+                <button class:active={photoView} aria-pressed={photoView} onclick={()=>photoView=true}>{t("Foto")}</button>
+                <button class:active={!photoView} aria-pressed={!photoView} onclick={()=>photoView=false}>{t("Esquema")}</button>
+              </div>
+            {/if}
+            {#if !showPhoto}
             <button
               class="chip-toggle"
               class:active={stealthCaps}
@@ -831,27 +889,32 @@ onMount(()=>{
             >
               {stealthCaps?'Keycaps: Stealth':t("Keycaps: Original")}
             </button>
+            {/if}
           </div>
         </div>
 
         <div class="board-viewport">
-          <div class="board">
+          <div class="board" class:photo-board={showPhoto}>
+            {#if showPhoto}<img class="keyboard-photo" src={x85Lavender} alt="" draggable="false"/>{/if}
             {#each layout as key}
               {@const isSelected = section==='lighting'&&lightTab==='perkey'?selected.includes(key.slot):section==='keys'&&keySlot===key.slot}
               {@const led = displayLedForKey(key)}
+              {@const bounds = keyBounds(key)}
               <button
                 class="physical-key"
+                data-code={key.code}
+                data-slot={key.slot}
                 class:selected={isSelected}
                 class:remapped={section==='keys'&&isRemapped(key)}
                 class:accent={['Escape','Enter','Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key.code)}
                 class:dark={['F5','F6','F7','F8','Tab','CapsLock','ShiftLeft','ShiftRight','ControlLeft','ControlRight','MetaLeft','AltLeft','AltRight','Fn','Delete'].includes(key.code)}
-                style:left={(key.x+15)/8+'%'}
-                style:top={(key.y+10)/3.3+'%'}
-                style:width={key.width/8+'%'}
-                style:height={key.height/3.3+'%'}
+                style:left={bounds.left+'%'}
+                style:top={bounds.top+'%'}
+                style:width={bounds.width+'%'}
+                style:height={bounds.height+'%'}
                 style:--led={led}
                 disabled={!settings||busy||(section==='lighting'&&lightTab==='effects')}
-                onpointerdown={()=>{isDragging=true;}}
+                onpointerdown={()=>startKeyDrag(key.slot)}
                 onpointerenter={()=>handleKeyHover(key.slot)}
                 onclick={e=>chooseKey(key.slot,e.shiftKey)}
                 aria-label={t("Tecla ")+(key.label||t("Espacio"))}
@@ -860,7 +923,7 @@ onMount(()=>{
               >
                 <span class="key-top">
                   <span class="key-legend">{key.label}</span>
-                  {#if section==='keys'&&matrix.length===512}
+                  {#if section==='keys'&&matrix.length===512&&(!showPhoto||isRemapped(key))}
                     <small>{actionLabel(key.slot)!==key.label?actionLabel(key.slot):''}</small>
                   {/if}
                 </span>
@@ -868,7 +931,7 @@ onMount(()=>{
               </button>
             {/each}
 
-            {#if hasKnob}
+            {#if hasKnob&&!showPhoto}
               <div class="knob" class:knob-65={!hasScreen} title={t("Perilla de volumen")}><i></i></div>
             {/if}
 

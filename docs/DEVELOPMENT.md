@@ -99,3 +99,11 @@ Puedes informar de errores o proponer mejoras en [Issues](https://github.com/mar
 Para un problema de hardware, incluye el modelo exacto, `VID:PID`, firmware si está disponible, sistema operativo, tipo de conexión, pasos para reproducirlo y resultado esperado. Al añadir soporte para un teclado, distingue las operaciones enviadas al hardware de las que permiten lectura y confirmación; las funciones incompletas deben permanecer deshabilitadas.
 
 Antes de abrir un pull request, ejecuta las comprobaciones correspondientes al cambio y describe qué se validó mediante pruebas y qué se comprobó en un dispositivo físico.
+
+## Controlador del Superlight
+
+En Linux, el módulo `src-tauri/src/mouse.rs` utiliza la API D-Bus 2 de ratbagd a través de `dbus`. La compilación requiere `libdbus-1-dev` en Debian/Ubuntu o `dbus-devel` en Fedora. El código queda condicionado a Linux para mantener la compilación de los teclados en Windows.
+
+`cargo run --manifest-path src-tauri/Cargo.toml --example mouse_probe --no-default-features --locked` lee el ratón sin modificar sus preferencias. Una ruta adicional permite guardar una instantánea privada con `create_new`, sin sobrescribir archivos existentes.
+
+La herramienta `mouse_mock_check` y `tests/ratbagd_mock.py` prueban propiedades, Commit, Resync y deshacer mediante un bus D-Bus privado. Requieren GIO para Python y un Superlight conectado únicamente para verificar la identidad sysfs; las escrituras se dirigen al servicio simulado. El ejecutable rechaza el bus real y dispositivos cuyo nombre no coincida con el fixture. Las pruebas unitarias normales no requieren hardware.

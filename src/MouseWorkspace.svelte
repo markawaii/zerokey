@@ -1,0 +1,118 @@
+<script lang="ts">
+import {onMount} from 'svelte';
+import {invoke} from '@tauri-apps/api/core';
+import MouseImage from './MouseImage.svelte';
+import {translate,type Locale} from './i18n';
+import {type MouseDevice,type MouseColor,type MouseState,type MouseProfile,type MouseChange,type MouseMapping,demoMouseState,mouseButtonNames,mouseSpecialActions,mouseMediaKeys,mouseKeyOptions,mouseKeyName,mappingLabel,shortcutMapping} from './mouse';
+let {device,locale=$bindable('en'),color=$bindable('black'),onback,preview=false}:{device:MouseDevice;locale:Locale;color:MouseColor;onback:()=>void;preview?:boolean}=$props();
+function t(message:string){return translate(locale,message);}
+let data=$state<MouseState|null>(null),busy=$state(false),error=$state(''),message=$state(''),canUndo=$state(false),lastBackup=$state('');
+let section=$state<'performance'|'buttons'|'device'>('performance'),profileIndex=$state(0),resolutionIndex=$state(0),dpiX=$state(800),dpiY=$state(800),rate=$state(1000),buttonIndex=$state(3),action=$state('keep'),shortcutKey=$state(33),modifiers=$state<number[]>([]);
+const profile=$derived(data?.profiles.find(p=>p.index===profileIndex));
+const resolution=$derived(profile?.resolutions.find(r=>r.index===resolutionIndex));
+const button=$derived(profile?.buttons.find(b=>b.index===buttonIndex));
+const activeProfile=$derived(data?.profiles.find(p=>p.active));
+function populate(p:MouseProfile|undefined){if(!p)return;resolutionIndex=p.resolutions.find(r=>r.active)?.index??p.resolutions[0]?.index??0;const r=p.resolutions.find(r=>r.index===resolutionIndex);dpiX=r?.dpi[0]??800;dpiY=r?.dpi[1]??800;rate=p.report_rate;action='keep';}
+async function run(work:()=>Promise<void>){if(busy)return;busy=true;error='';message='';try{await work();}catch(e){error=String(e);}finally{busy=false;}}
+async function load(){await run(async()=>{data=preview?demoMouseState():await invoke<MouseState&{can_undo?:boolean}>('read_mouse',{device:device.identity});canUndo=!!(data as MouseState&{can_undo?:boolean}).can_undo;profileIndex=data.profiles.find(p=>p.active)?.index??data.profiles[0]?.index??0;populate(data.profiles.find(p=>p.index===profileIndex));});}
+function chooseProfile(event:Event){profileIndex=Number((event.target as HTMLSelectElement).value);populate(profile);}
+function chooseResolution(index:number){resolutionIndex=index;const r=profile?.resolutions.find(r=>r.index===index);dpiX=r?.dpi[0]??800;dpiY=r?.dpi[1]??800;}
+function demoChange(change:MouseChange){
+ const p=data?.profiles.find(p=>p.index===change.profile);if(!p)return;
+ if(change.kind==='rate')p.report_rate=change.rate!;
+ if(change.kind==='dpi'){const r=p.resolutions.find(r=>r.index===change.resolution);if(r)r.dpi=change.dpi!;}
+ if(change.kind==='button'){const b=p.buttons.find(b=>b.index===change.button);if(b)b.mapping=change.mapping!;}
+ if(change.kind==='enabled')p.disabled=!change.enabled;
+ if(change.kind==='active_profile')for(const other of data!.profiles)other.active=other.index===p.index;
+ if(change.kind==='active_resolution')for(const r of p.resolutions)r.active=r.index===change.resolution;
+}
+async function apply(change:MouseChange){await run(async()=>{
+ if(preview){demoChange(change);message=t('Preview: no changes to the mouse.');return;}
+ const result=await invoke<{state:MouseState;backup:string}>('apply_mouse_change',{device:device.identity,change});
+ data=result.state;canUndo=true;lastBackup=result.backup;populate(profile);if(change.kind==='dpi'&&change.resolution!==undefined)chooseResolution(change.resolution);message=t('Settings sent through ratbagd. Check the mouse.');
+});}
+async function undo(){await run(async()=>{const result=await invoke<{state:MouseState;backup:string}>('undo_mouse_change',{device:device.identity});data=result.state;canUndo=false;lastBackup=result.backup;populate(profile);message=t('Previous mouse setting sent through ratbagd.');});}
+function saveButton(){
+ let mapping:MouseMapping;
+ if(action==='shortcut')mapping=shortcutMapping(shortcutKey,modifiers);
+ else {const [kind,value]=action.split(':');mapping={action_type:Number(kind),value:Number(value),events:[]};}
+ if(profile&&button)apply({kind:'button',profile:profile.index,button:button.index,mapping});
+}
+onMount(load);
+</script>
+<div class="shell mouse-workspace">
+  <aside>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">Z</span><strong>ZERO<span>KEY</span></strong></div>
+    <button class="device-switch-btn" disabled={busy} onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><i class="online-dot"></i><strong>PRO X SUPERLIGHT</strong></button>
+    <nav aria-label={t('Customization')}>
+      {#each [{id:'performance',label:'Performance'},{id:'buttons',label:'Buttons'},{id:'device',label:'Device'}] as tab}
+        <button class:active={section===tab.id} disabled={busy} onclick={()=>{section=tab.id as typeof section;}}><span class="nav-icon" aria-hidden="true">{tab.id==='performance'?'◎':tab.id==='buttons'?'⌁':'⚙'}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>
+      {/each}
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <div class="header-left"><h1>{t(section==='performance'?'Performance':section==='buttons'?'Buttons':'Device')}</h1></div>
+      <div class="header-actions">
+        <label class="language-picker" title={t('App language')}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select aria-label={t('App language')} bind:value={locale}><option value="en">English</option><option value="es">Español</option></select><svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></label>
+        <span class="status" class:connected={!!data&&!preview}><i></i>{preview?t('Preview'):'HID++'}</span>
+      </div>
+    </header>
+    <div aria-live="polite">
+      {#if error}<div class="notice error mouse-notice"><span>{t(error)}</span><button disabled={busy} onclick={load}>{t('Retry')}</button></div>
+      {:else if message}<div class="notice mouse-notice">{t(message)}</div>{/if}
+    </div>
+    {#if !data}
+      <section class="panel"><p>{busy?t('Reading mouse settings…'):t('Mouse settings are unavailable.')}</p></section>
+    {:else}
+      <section class="panel mouse-profile-bar">
+        <div><label for="mouse-profile">{t('Profile to edit')}</label><select id="mouse-profile" value={profileIndex} disabled={busy} onchange={chooseProfile}>{#each data.profiles as p}<option value={p.index}>{t('Profile')} {p.index+1}{p.active?' · '+t('Active'):''}{p.disabled?' · '+t('Deshabilitado'):''}</option>{/each}</select></div>
+        <div class="mouse-profile-actions">
+          <button class="button secondary compact" disabled={busy||!profile||profile.disabled||profile.active} onclick={()=>profile&&apply({kind:'active_profile',profile:profile.index})}>{t('Activate profile')}</button>
+          {#if profile?.capabilities.includes(102)}<button class="button secondary compact" disabled={busy||(!profile.disabled&&(profile.active||data.profiles.filter(p=>!p.disabled).length<=1))} onclick={()=>profile&&apply({kind:'enabled',profile:profile.index,enabled:profile.disabled})}>{t(profile.disabled?'Enable profile':'Disable profile')}</button>{/if}
+          <button class="button secondary compact" disabled={busy||!canUndo||preview} onclick={undo}>{t('Undo last change')}</button>
+        </div>
+      </section>
+      {#if profile?.disabled}<div class="notice capability-note mouse-profile-warning" role="note">{t('This profile is reported as disabled. Enable it explicitly before editing. ZeroKey has not changed its state.')}</div>{/if}
+      {#if profile}
+        {#if section==='performance'}
+          <div class="mouse-performance-grid">
+            <section class="panel mouse-overview"><MouseImage {color}/><h2>PRO X SUPERLIGHT</h2><p>{device.name}</p><div class="mouse-colors" role="group" aria-label={t('Mouse appearance')}><button class:chosen={color==='black'} aria-pressed={color==='black'} onclick={()=>color='black'}><i class="black"></i>{t('Black')}</button><button class:chosen={color==='white'} aria-pressed={color==='white'} onclick={()=>color='white'}><i class="white"></i>{t('White')}</button></div><div class="mouse-stats"><div><small>{t('Current profile')}</small><strong>{(activeProfile?.index??0)+1}</strong></div><div><small>{t('Polling rate')}</small><strong>{profile.report_rate} <span>Hz</span></strong></div><div><small>{t('Buttons')}</small><strong>{profile.buttons.length}</strong></div></div></section>
+            <div class="mouse-controls-stack">
+              <section class="panel"><div class="mouse-section-heading"><h2>{t('Sensitivity')}</h2><span>DPI</span></div><p class="mouse-help">{t('Choose a DPI level to edit. Changes are sent only when you save.')}</p>
+                <div class="mouse-dpi-levels" aria-label={t('DPI levels')}>{#each profile.resolutions as r}<button class:chosen={resolutionIndex===r.index} disabled={busy} aria-pressed={resolutionIndex===r.index} onclick={()=>chooseResolution(r.index)}><small>{t('Level')} {r.index+1}{r.active?' · '+t('Active'):''}</small><strong>{r.dpi[0]}</strong></button>{/each}</div>
+                {#if resolution}
+                  <div class="field-row"><div><label for="mouse-dpi-x">{resolution.separate_axes?t('Horizontal DPI'):t('DPI value')}</label><select id="mouse-dpi-x" bind:value={dpiX} disabled={busy||profile.disabled||!resolution.allowed.length}>{#each resolution.allowed as value}<option value={value}>{value}</option>{/each}</select></div>{#if resolution.separate_axes}<div><label for="mouse-dpi-y">{t('Vertical DPI')}</label><select id="mouse-dpi-y" bind:value={dpiY} disabled={busy||profile.disabled}>{#each resolution.allowed as value}<option value={value}>{value}</option>{/each}</select></div>{/if}</div>
+                  <div class="panel-actions"><button class="button secondary" disabled={busy||profile.disabled||resolution.active||resolution.disabled} onclick={()=>apply({kind:'active_resolution',profile:profile!.index,resolution:resolution!.index})}>{t('Use this DPI level')}</button><button class="button primary" disabled={busy||profile.disabled||!resolution.allowed.length||(dpiX===resolution.dpi[0]&&(!resolution.separate_axes||dpiY===resolution.dpi[1]))} onclick={()=>apply({kind:'dpi',profile:profile!.index,resolution:resolution!.index,dpi:[dpiX,resolution!.separate_axes?dpiY:dpiX]})}>{t('Save DPI')}</button></div>
+                {/if}
+              </section>
+              <section class="panel"><h2>{t('Polling rate')}</h2><p class="mouse-help">{t('Only rates reported by this mouse are available.')}</p><label for="mouse-rate">Hz</label><select id="mouse-rate" bind:value={rate} disabled={busy||profile.disabled||!profile.report_rates.length}>{#each profile.report_rates as value}<option value={value}>{value} Hz</option>{/each}</select><div class="panel-actions"><button class="button primary" disabled={busy||profile.disabled||rate===profile.report_rate||!profile.report_rates.length} onclick={()=>apply({kind:'rate',profile:profile!.index,rate})}>{t('Save polling rate')}</button></div></section>
+            </div>
+          </div>
+        {:else if section==='buttons'}
+          <div class="mouse-buttons-grid">
+            <section class="panel"><h2>{t('Button assignments')}</h2><div class="mouse-button-list">{#each profile.buttons as b}<button class:chosen={buttonIndex===b.index} disabled={busy} onclick={()=>{buttonIndex=b.index;action='keep';}}><span class="mouse-button-number">{b.index+1}</span><span><strong>{t(mouseButtonNames[b.index]??'Button')}</strong><small>{t(mappingLabel(b.mapping))}</small></span></button>{/each}</div></section>
+            <section class="panel"><h2>{t(mouseButtonNames[buttonIndex]??'Button')}</h2>{#if button}<p class="mouse-help">{t('Current assignment')}: <strong>{t(mappingLabel(button.mapping))}</strong></p>
+              {#if button.mapping.action_type===4}<div class="mouse-macro-preview" aria-label={t('Existing macro')}>{#each button.mapping.events as event}<span>{event[0]===3?event[1]+' ms':(event[0]===1?'↓ ':'↑ ')+mouseKeyName(event[1])}</span>{/each}</div>{/if}
+              {#if button.index===0}<p class="mouse-help">{t('The primary mouse button is protected.')}</p>{:else}
+                <label for="mouse-action">{t('New assignment')}</label><select id="mouse-action" bind:value={action} disabled={busy||profile.disabled}>
+                  <option value="keep">{t('Keep current assignment')}</option>
+                  {#if button.action_types.includes(0)}<option value="0:0">{t('Disabled')}</option>{/if}
+                  {#if button.action_types.includes(1)}{#each mouseButtonNames as name,index}<option value={'1:'+(index+1)}>{t(name)}</option>{/each}{/if}
+                  {#if button.action_types.includes(2)}{#each mouseSpecialActions as special}<option value={'2:'+special.value}>{t(special.label)}</option>{/each}{/if}
+                  {#if button.action_types.includes(3)}{#each mouseMediaKeys as key}<option value={'3:'+key.value}>{t(key.label)}</option>{/each}{/if}
+                  {#if button.action_types.includes(4)}<option value="shortcut">{t('Keyboard shortcut')}</option>{/if}
+                </select>
+                {#if action==='shortcut'}<div class="mouse-shortcut"><label for="mouse-shortcut-key">{t('Target key')}</label><select id="mouse-shortcut-key" bind:value={shortcutKey} disabled={busy||profile.disabled}>{#each mouseKeyOptions as key}<option value={key.value}>{t(key.label)}</option>{/each}</select><div class="modifiers">{#each [{code:29,label:'Ctrl'},{code:42,label:'Shift'},{code:56,label:'Alt'},{code:125,label:'Super'}] as mod}<label class="mod-chip"><input type="checkbox" value={mod.code} bind:group={modifiers} disabled={busy||profile.disabled}/>{mod.label}</label>{/each}</div></div>{/if}
+                <p class="mouse-help">{t('Saving replaces only the selected button assignment. Other buttons and macros are preserved.')}</p>
+                <div class="panel-actions"><button class="button primary" disabled={busy||profile.disabled||action==='keep'} onclick={saveButton}>{t('Save assignment')}</button></div>
+              {/if}
+            {/if}</section>
+          </div>
+        {:else}
+          <section class="panel"><h2>{t('Mouse information')}</h2><dl><div><dt>{t('Model')}</dt><dd>{device.name}</dd></div><div><dt>USB</dt><dd class="mono">{device.identity.model}</dd></div><div><dt>{t('Configuration service')}</dt><dd>ratbagd · HID++ 2.0</dd></div><div><dt>{t('Profiles')}</dt><dd>{data.profiles.length}</dd></div><div><dt>{t('Buttons')}</dt><dd>{profile.buttons.length}</dd></div></dl><p class="mouse-help">{t('Mouse configuration is currently available on Linux. Settings are stored locally; no accounts or telemetry.')}</p>{#if lastBackup}<p class="mouse-help">{t('A private recovery copy was saved before the last change.')}</p>{/if}</section>
+        {/if}
+      {/if}
+    {/if}
+  </main>
+</div>

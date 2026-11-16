@@ -1,8 +1,8 @@
 # ZeroKey
 
-**Tus teclados, en un solo lugar. Sin cuentas ni telemetría.**
+**Tus teclados y tu ratón, en un solo lugar. Sin cuentas ni telemetría.**
 
-Configura tus teclados mecánicos desde una aplicación de escritorio para **Linux y Windows**: iluminación RGB, asignación de teclas, macros y pantalla, según el modelo.
+Configura tus teclados mecánicos desde una aplicación de escritorio para **Linux y Windows**: iluminación RGB, asignación de teclas, macros y pantalla, según el modelo. También permite configurar el Logitech G PRO X Superlight en Linux.
 
 [Descargas](https://github.com/markawaii/zerokey/releases) · [Guía de uso](docs/USAGE.md) · [Reportar un problema](https://github.com/markawaii/zerokey/issues)
 
@@ -13,20 +13,22 @@ Configura tus teclados mecánicos desde una aplicación de escritorio para **Lin
 - Cambiar entre tres perfiles y varios teclados conectados.
 - Personalizar la pantalla del X85 Pro con imágenes, GIF y reloj.
 - Guardar copias locales y deshacer cambios en los modelos compatibles.
+- Configurar DPI, frecuencia de sondeo, perfiles y botones del Superlight en Linux.
 
-Todo se procesa en tu PC. La configuración requiere **conexión por cable USB**.
+Todo se procesa en tu PC. Los teclados requieren **conexión por cable USB**. El Superlight utiliza el servicio local `ratbagd` en Linux.
 
-## Teclados compatibles
+## Dispositivos compatibles
 
 | Modelo | Funciones disponibles |
 | --- | --- |
 | **Attack Shark X85 Pro** | RGB, teclas, macros, perfiles, pantalla y copias. |
 | **GamaKay LK67** | RGB, teclas, macros, perfiles y copias. |
 | **Skyloong / Semitek GK61X Wired** | Envío de iluminación y selección de perfil. |
+| **Logitech G PRO X Superlight** | DPI, frecuencia, perfiles, botones y atajos. Linux con `ratbagd`. |
 
 **ZeroKey está en desarrollo.** En el GK61X todavía no se implementan remapeo, macros ni copias; los valores mostrados de iluminación y perfil no se leen del teclado. La respuesta y persistencia de los ajustes pueden variar con el firmware.
 
-Consulta la [compatibilidad detallada](docs/USAGE.md#compatibilidad) para identificar tu dispositivo y revisar las limitaciones.
+Para el ratón, consulta [Superlight en Linux](docs/USAGE.md#logitech-g-pro-x-superlight-en-linux). Consulta la [compatibilidad detallada](docs/USAGE.md#compatibilidad) para identificar tu dispositivo y revisar las limitaciones.
 
 ## Instalación
 
