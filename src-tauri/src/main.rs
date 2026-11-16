@@ -315,16 +315,63 @@ async fn screen_language(state:tauri::State<'_,Shared>,alternative:bool)->Result
     }).await
 }
 
+#[derive(serde::Serialize)]
+struct ScreenUploadResult {message:String,archive_warning:Option<String>,slot:u8}
+
 #[tauri::command]
-async fn upload_screen(app:tauri::AppHandle,state:tauri::State<'_,Shared>,bytes:Vec<u8>,slot:u8,frame_delay:u8)->Result<String,String>{
+async fn list_screen_images(app:tauri::AppHandle,state:tauri::State<'_,Shared>)->Result<Vec<zerokey::screen_archive::ScreenImageSummary>,String>{
+    let state=state.inner().clone();
+    blocking(move||{
+        let mut session=state.lock().map_err(|e|e.to_string())?;
+        let keyboard=session.open_active()?;
+        let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("screen-images");
+        zerokey::screen_archive::list_images(&root,&keyboard.identity())
+    }).await
+}
+#[tauri::command]
+async fn read_screen_image(app:tauri::AppHandle,state:tauri::State<'_,Shared>,slot:u8)->Result<Option<zerokey::screen_archive::SavedScreenImage>,String>{
+    let state=state.inner().clone();
+    blocking(move||{
+        let mut session=state.lock().map_err(|e|e.to_string())?;
+        let keyboard=session.open_active()?;
+        let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("screen-images");
+        zerokey::screen_archive::read_image(&root,&keyboard.identity(),slot)
+    }).await
+}
+
+#[tauri::command]
+async fn upload_screen(app:tauri::AppHandle,state:tauri::State<'_,Shared>,bytes:Vec<u8>,slot:u8,frame_delay:u8,transform:Option<zerokey::screen::ScreenTransform>,name:Option<String>)->Result<ScreenUploadResult,String>{
     if bytes.len()>5*1024*1024{return Err("El archivo supera 5 MB".into());}
+    if slot>1{return Err("El X85 Pro usa los destinos Imagen y GIF.".into());}
     let state=state.inner().clone();
     blocking(move||{
         let mut session=state.lock().map_err(|e|e.to_string())?;
         let keyboard=session.open_active()?;
         if !keyboard.spec.has_screen { return Err("Este teclado no dispone de pantalla TFT".into()); }
-        let frames=keyboard.upload_screen(&bytes,slot,frame_delay,|p|{let _=app.emit("screen-progress",p);})?;
-        Ok(format!("Transferencia completada: {frames} fotograma(s). Comprueba la pantalla del teclado"))
+        let transform=transform.unwrap_or_default();
+        let saved=zerokey::screen_archive::SavedScreenImage::prepare(keyboard.identity(),name.as_deref().unwrap_or("image"),bytes.clone(),frame_delay,transform)?;
+        let frames=keyboard.upload_screen_adjusted(&bytes,0,frame_delay,transform,|p|{let _=app.emit("screen-progress",p);})?;
+        let archive_warning=(||->Result<(),String>{
+            let root=app.path().app_data_dir().map_err(|e|e.to_string())?.join("screen-images");
+            saved.save(&root)
+        })().err();
+        Ok(ScreenUploadResult {message:format!("Transferencia completada: {frames} fotograma(s). Comprueba la pantalla del teclado"),archive_warning,slot:saved.slot})
+    }).await
+}
+
+#[tauri::command]
+async fn open_repository() -> Result<(),String> {
+    blocking(|| {
+        let url="https://github.com/markawaii/zerokey";
+        let mut command=match std::env::consts::OS {
+            "linux" => { let mut c=std::process::Command::new("xdg-open"); c.arg(url); c },
+            "windows" => { let mut c=std::process::Command::new("rundll32.exe"); c.args(["url.dll,FileProtocolHandler",url]); c },
+            "macos" => { let mut c=std::process::Command::new("open"); c.arg(url); c },
+            _ => return Err("No se pudo abrir el navegador del sistema.".into()),
+        };
+        let status=command.status().map_err(|e|format!("No se pudo abrir el repositorio: {e}"))?;
+        if !status.success() { return Err("No se pudo abrir el repositorio en el navegador.".into()); }
+        Ok(())
     }).await
 }
 
@@ -332,6 +379,7 @@ fn main() {
     tauri::Builder::default().manage(Arc::new(Mutex::new(Session::default())))
         .invoke_handler(tauri::generate_handler![
             list_devices,
+            open_repository,
             grant_usb_access,
             select_device,
             read_settings,
@@ -348,7 +396,9 @@ fn main() {
             undo_last,
             sync_screen_clock,
             screen_language,
-            upload_screen
+            upload_screen,
+            list_screen_images,
+            read_screen_image
         ])
         .run(tauri::generate_context!()).expect("No se pudo iniciar ZeroKey");
 }

@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::{Mutex, OnceLock}, thread, time::Duration};
 pub mod advanced;
 pub mod safety;
+pub mod screen;
+pub mod screen_archive;
 use safety::{DeviceCapabilities, DeviceIdentity, target_index};
 
 pub const DEVICE_ID: u32 = 1724;

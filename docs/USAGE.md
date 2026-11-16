@@ -112,3 +112,21 @@ La grabación de macros se realiza en el área de grabación de la aplicación. 
 | Los valores mostrados no coinciden con el GK61X | Su controlador mantiene una referencia de la sesión y no lee la configuración real. |
 | No se restaura una copia anterior | Comprueba que corresponde al dispositivo; sin número de serie, solo se admiten cambios de la ejecución actual. |
 | Un ajuste cambia al reconectar | Comprueba su persistencia con el modelo y firmware concretos; no se garantiza para todos los comandos. |
+
+## Idioma de la interfaz
+
+El selector de idioma está disponible en la vista principal y en la cabecera del configurador. ZeroKey utiliza inglés inicialmente y permite cambiar a español. La elección se conserva localmente para la siguiente apertura de la aplicación.
+
+## Encuadrar imágenes y GIF
+
+En **Pantalla**, selecciona un PNG, JPG o GIF. Utiliza **Tamaño**, **Posición horizontal** y **Posición vertical** para ajustar el área visible antes de enviarla. **Restablecer encuadre** devuelve el tamaño al 100 % y centra la imagen.
+
+La vista previa conserva la animación. El mismo encuadre se aplica a todos los fotogramas al enviarlos, sin deformar la imagen; las áreas vacías son negras. Se admiten archivos de hasta 5 MB, dimensiones de hasta 2048 × 2048 píxeles y GIF de hasta 20 fotogramas.
+
+El reloj de la vista previa muestra la hora local del PC. Para enviarla al teclado físico, utiliza **Sincronizar reloj**.
+
+## Imagen y GIF enviados
+
+Después de completar un envío, ZeroKey limpia el formulario y muestra la última imagen enviada a esa ranura. La galería distingue dos destinos, **Imagen** y **GIF animado**, y permite abrir la última copia de cada uno; **Cerrar vista previa** vuelve a la vista local del reloj sin modificar la pantalla física.
+
+Las copias se conservan en el directorio de datos de la aplicación, dentro de `screen-images/`, separadas por identidad del teclado. Son registros locales de transferencias completadas: no leen ni verifican el contenido actual de la memoria del teclado. Las imágenes enviadas antes de esta función o desde otros programas no aparecen automáticamente; para registrarlas, hay que seleccionar y enviar el archivo original desde ZeroKey.

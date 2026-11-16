@@ -1,5 +1,7 @@
 <script lang="ts">
 import {onMount} from 'svelte';
+import githubLogo from './assets/github.svg';
+import {translate, readLocale, LOCALE_STORAGE_KEY, type Locale} from './i18n';
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 import {getModelSpec, type ConnectedDevice} from './devices';
@@ -25,16 +27,35 @@ type Settings={
 type MacroEvent={code:number;down:boolean;delay:number};
 type MacroData={repeat:number;events:MacroEvent[];editable:boolean;raw:number[]};
 type Section='lighting'|'keys'|'macros'|'screen'|'device';
+type ScreenImageSummary={slot:number;name:string;uploaded_at:number;thumbnail_png:number[]};
+type SavedScreenImage=ScreenImageSummary&{bytes:number[];frame_delay:number;transform:{scale:number;offset_x:number;offset_y:number}};
+type ScreenUploadResult={message:string;archive_warning:string|null;slot:number};
+let screenImages=$state<ScreenImageSummary[]>([]),savedScreenUrl=$state(''),savedScreenName=$state(''),savedScreenPlacement=$state('');
+
+
+let locale=$state<Locale>(readLocale());
+function t(message:string):string{return translate(locale,message);}
+$effect(()=>{
+  document.documentElement.lang=locale;
+  try{localStorage.setItem(LOCALE_STORAGE_KEY,locale);}catch{/* Storage may be unavailable. */}
+});
 
 const urlPreview=new URLSearchParams(location.search).get('preview')==='1';
 const desktop='__TAURI_INTERNALS__' in window;
 const allTabs:{id:Section;label:string}[]=[
-  {id:'keys',label:'Teclas'},
-  {id:'lighting',label:'Iluminación'},
+  {id:'keys',label:"Teclas"},
+  {id:'lighting',label:"Iluminación"},
   {id:'macros',label:'Macros'},
-  {id:'screen',label:'Pantalla'},
-  {id:'device',label:'Dispositivo'}
+  {id:'screen',label:"Pantalla"},
+  {id:'device',label:"Dispositivo"}
 ];
+
+let screenScale=$state(100),screenOffsetX=$state(0),screenOffsetY=$state(0);
+const screenPlacement=$derived(`translate(${screenOffsetX}%, ${screenOffsetY}%) scale(${screenScale/100})`);
+function screenSlotName(slot:number){return slot===0?t('Imagen'):t('GIF animado');}
+
+let currentTime=$state(new Date());
+const localTime=$derived([currentTime.getHours(),currentTime.getMinutes()].map(value=>String(value).padStart(2,'0')).join(':'));
 
 let view=$state<'hub'|'workspace'>('hub');
 let virtualMode=$state(urlPreview);
@@ -46,6 +67,9 @@ let stealthCaps=$state(true),paintOnClick=$state(true),isDragging=$state(false);
 let matrix=$state<number[]>([]),fnLayer=$state(false),keySlot=$state(0),actionType=$state('key'),target=$state(41),modifiers=$state<number[]>([]),media=$state(0xcd),mouse=$state(240),assignMacro=$state(0),playback=$state(0);
 let macroIndex=$state(0),repeat=$state(1),events=$state<MacroEvent[]>([]),macroEditable=$state(true),newKey=$state(4),recording=$state(false),recordTime=0;
 let screenBytes=$state<number[]>([]),screenUrl=$state(''),screenName=$state(''),screenSlot=$state(0),frameDelay=$state(50),progress=$state(0),uploading=$state(false),canUndo=$state(false),lightChanged=$state(false);
+const screenPreviewUrl=$derived(screenUrl||savedScreenUrl);
+const screenPreviewPlacement=$derived(screenUrl?screenPlacement:savedScreenPlacement);
+
 
 const capabilities=$derived(settings?.capabilities??NO_CAPABILITIES);
 const activeSpec=$derived(getModelSpec(settings?.model_id));
@@ -58,16 +82,16 @@ const tabs=$derived(allTabs.filter(t=>t.id!=='screen'||hasScreen));
 const palettes=[
   {name:'G-Cyan',colors:['#00b8fc','#0066ff','#00f0ff']},
   {name:'Cyberpunk',colors:['#00f0ff','#7000ff','#ff007a']},
-  {name:'Menta',colors:['#a3e5c9','#45b8c7','#315b72']},
-  {name:'Atardecer',colors:['#ffbb66','#f0787e','#995bbd']},
-  {name:'Océano',colors:['#80cfff','#5889e8','#9272d6']},
-  {name:'Monocromo',colors:['#ffffff','#a2a9b3','#3d4654']}
+  {name:"Menta",colors:['#a3e5c9','#45b8c7','#315b72']},
+  {name:"Atardecer",colors:['#ffbb66','#f0787e','#995bbd']},
+  {name:"Océano",colors:['#80cfff','#5889e8','#9272d6']},
+  {name:"Monocromo",colors:['#ffffff','#a2a9b3','#3d4654']}
 ];
 const swatches=['#00b8fc','#00f0ff','#00ff66','#a3e5c9','#f3df72','#ff9900','#ff3366','#9c66ff','#ffffff','#000000'];
-const effects=['Apagado','Estático','Respiración','Neón','Onda','Ondulación','Gotas','Serpiente','Al pulsar','Convergencia','Onda sinusoidal','Caleidoscopio','Onda lineal','Personalizado','Láser','Onda circular','Destellos','Lluvia','Meteorito','Apagado al pulsar'];
-const mediaKeys=[{id:0xcd,label:'Reproducir / pausar'},{id:0xb5,label:'Pista siguiente'},{id:0xb6,label:'Pista anterior'},{id:0xe9,label:'Subir volumen'},{id:0xea,label:'Bajar volumen'},{id:0xe2,label:'Silenciar'},{id:0xb7,label:'Detener'},{id:0x183,label:'Abrir reproductor'}];
+const effects=["Apagado","Estático","Respiración","Neón","Onda","Ondulación","Gotas","Serpiente","Al pulsar","Convergencia","Onda sinusoidal","Caleidoscopio","Onda lineal","Personalizado","Láser","Onda circular","Destellos","Lluvia","Meteorito","Apagado al pulsar"];
+const mediaKeys=[{id:0xcd,label:"Reproducir / pausar"},{id:0xb5,label:"Pista siguiente"},{id:0xb6,label:"Pista anterior"},{id:0xe9,label:"Subir volumen"},{id:0xea,label:"Bajar volumen"},{id:0xe2,label:"Silenciar"},{id:0xb7,label:"Detener"},{id:0x183,label:"Abrir reproductor"}];
 const keyOptions=$derived(
-  [...layout.filter(k=>k.hid!==0).map(k=>({id:k.hid,label:k.label||'Espacio',code:k.code})),...Array.from({length:12},(_,i)=>({id:104+i,label:'F'+(13+i),code:'F'+(13+i)}))].sort((a,b)=>a.label.localeCompare(b.label))
+  [...layout.filter(k=>k.hid!==0).map(k=>({id:k.hid,label:k.label||"Espacio",code:k.code})),...Array.from({length:12},(_,i)=>({id:104+i,label:'F'+(13+i),code:'F'+(13+i)}))].sort((a,b)=>a.label.localeCompare(b.label))
 );
 
 const demoDevices:ConnectedDevice[]=[
@@ -76,6 +100,7 @@ const demoDevices:ConnectedDevice[]=[
   {id:'usb-x85-2',model_id:'x85-pro',name:'X85 Pro',vendor:'Attack Shark',usb_id:'3151:4015',device_id:1724,fn_slot:65,max_slot:91,has_screen:true,has_knob:true,access_ok:true}
 ].map(dev=>({...dev,capabilities:capabilitiesForModel(dev.model_id)}));
 let demoActiveId='usb-gk61x-1';
+const demoScreenImages:Record<string,Record<number,SavedScreenImage>>={};
 function makeDemoSettings(idOrModel:string):Settings{
   const dev=demoDevices.find(d=>d.id===idOrModel||d.model_id===idOrModel)??demoDevices[0];
   return {
@@ -103,7 +128,7 @@ function resetDemoMatrix(modelId:string){
 resetDemoMatrix('gk61x');
 
 async function call<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
-  if(needsUsbPermission)throw new Error('Habilita el acceso USB antes de configurar el teclado.');
+  if(needsUsbPermission)throw new Error(t("Habilita el acceso USB antes de configurar el teclado."));
   if(settings){const unsupported=commandSupportError(capabilities,name);if(unsupported)throw new Error(unsupported);}
 
   if(virtualMode){
@@ -126,17 +151,24 @@ async function call<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
     else if(name==='select_profile')value={...makeDemoSettings(demoActiveId),profile:args.profile};
     else if(name==='read_macro')value={repeat:1,events:[],editable:true,raw:Array(256).fill(0)};
     else if(name==='save_macro')value={repeat:args.repeat,events:args.events,editable:true,raw:Array(256).fill(0)};
-    else value='Vista previa: sin cambios en hardware ni archivos';
+    else if(name==='list_screen_images')value=Object.values(demoScreenImages[demoActiveId]??{}).map(({slot,name,uploaded_at,thumbnail_png})=>({slot,name,uploaded_at,thumbnail_png}));
+    else if(name==='read_screen_image')value=demoScreenImages[demoActiveId]?.[Number(args.slot)]??null;
+    else if(name==='upload_screen'){
+      const slot=Number(args.slot);
+      (demoScreenImages[demoActiveId]??={})[slot]={slot,name:String(args.name),uploaded_at:Date.now()/1000,thumbnail_png:[],bytes:args.bytes as number[],frame_delay:Number(args.frameDelay),transform:args.transform as SavedScreenImage['transform']};
+      value={message:t("Vista previa: sin cambios en hardware ni archivos"),archive_warning:null,slot};
+    }
+    else value=t("Vista previa: sin cambios en hardware ni archivos");
     return value as T;
   }
-  if(!desktop)throw new Error('Abre la aplicación instalada para acceder al teclado.');
+  if(!desktop)throw new Error(t("Abre la aplicación instalada para acceder al teclado."));
   return invoke<T>(name,args);
 }
 
 let toastTimer:number|undefined;
-async function run(work:()=>Promise<void>){if(busy)return;busy=true;message='';error='';try{await work();}catch(e){error=String(e);}finally{busy=false;}}
+async function run(work:()=>Promise<void>){if(busy)return;busy=true;message='';error='';try{await work();}catch(e){error=t(String(e));}finally{busy=false;}}
 function info(text:string){
-  message=text;
+  message=t(text);
   window.clearTimeout(toastTimer);
   toastTimer=window.setTimeout(()=>{message='';},2400);
 }
@@ -166,16 +198,16 @@ function displayLedForKey(key:{slot:number;x:number;y:number}){
   return '#00b8fc';
 }
 
-function labelFor(code:number){return keyOptions.find(k=>k.id===code)?.label??('Código '+code);}
+function labelFor(code:number){return keyOptions.find(k=>k.id===code)?.label??(t("Código ")+code);}
 function actionLabel(slot:number){
   const a=matrix.slice(slot*4,slot*4+4);
   if(a.length!==4)return '';
-  if(a.every(v=>v===0))return 'Sin función';
+  if(a.every(v=>v===0))return t("Sin función");
   if(a[0]===9)return 'Macro '+(a[2]+1);
-  if(a[0]===3)return mediaKeys.find(k=>k.id===(a[2]|a[3]<<8))?.label??'Multimedia';
-  if(a[0]===10)return 'Función Fn';
+  if(a[0]===3)return t(mediaKeys.find(k=>k.id===(a[2]|a[3]<<8))?.label??'Multimedia');
+  if(a[0]===10)return t("Función Fn");
   if(a[0]===0)return a.slice(1).filter(v=>v!==0).map(labelFor).join(' + ');
-  return 'Función del teclado';
+  return t("Función del teclado");
 }
 function isRemapped(key:{slot:number;hid:number;code:string}){
   if(matrix.length!==512)return false;
@@ -208,6 +240,13 @@ async function loadSection(){
   if(section==='lighting'&&!dirtyColors){colors=await call<number[]>('read_colors');dirtyColors=false;}
   if(section==='keys'){matrix=await call<number[]>('read_matrix',{profile:settings.profile,fnLayer});loadAction();}
   if(section==='macros'){const m=await call<MacroData>('read_macro',{index:macroIndex});events=m.events;repeat=m.repeat||1;macroEditable=m.editable;}
+  if(section==='screen'){await refreshScreenImages();if(!screenBytes.length)await showSavedScreen(screenSlot);}
+}
+
+async function openRepository(event:MouseEvent){
+  if(!desktop)return;
+  event.preventDefault();
+  try{await invoke('open_repository');}catch(e){error=t(String(e));}
 }
 
 async function scanDevices(silent=false){
@@ -219,7 +258,7 @@ async function scanDevices(silent=false){
       devices=structuredClone(demoDevices);
     }
   }catch(e){
-    if(!silent)error=String(e);
+    if(!silent)error=t(String(e));
   }
 }
 
@@ -232,7 +271,7 @@ async function authorizeUsb(){
     await scanDevices(true);
     const targetId=pendingDeviceId||settings?.device_uid;
     if(!targetId||!devices.some(device=>device.id===targetId)){
-      throw new Error('El teclado seleccionado ya no está conectado. Vuelve a Mis dispositivos y selecciónalo de nuevo.');
+      throw new Error(t("El teclado seleccionado ya no está conectado. Vuelve a Mis dispositivos y selecciónalo de nuevo."));
     }
     const next=await invoke<Settings>('select_device',{deviceId:targetId});
     settings=next;
@@ -240,13 +279,17 @@ async function authorizeUsb(){
     needsUsbPermission=false;
     populate(next.lighting);
     await loadSection();
-    info('Teclado conectado por USB.');
+    info(t("Teclado conectado por USB."));
   });
 }
 
 async function openDevice(dev:ConnectedDevice){
   if(busy)return;
   await run(async()=>{
+    clearScreenDraft();
+    clearSavedScreenPreview();
+    screenImages=[];
+    screenSlot=0;
     dirtyColors=false;
     canUndo=false;
     lightChanged=false;
@@ -291,24 +334,6 @@ function backToHub(){
   scanDevices(true);
 }
 
-async function refresh(){
-  await run(async()=>{
-    await scanDevices(true);
-    if(view==='workspace'){
-      if(desktop&&!urlPreview&&needsUsbPermission){
-        const target=devices.find(d=>d.id===pendingDeviceId&&d.access_ok);
-        if(!target)throw new Error('El teclado seleccionado no está disponible. Habilita su acceso USB o vuelve a Mis dispositivos.');
-        settings=await invoke<Settings>('select_device',{deviceId:target.id});
-        virtualMode=false;
-        needsUsbPermission=false;
-      }
-      settings=await call<Settings>('read_settings');
-      populate(settings.lighting);
-      await loadSection();
-      info(capabilities.lighting_readback?'Ajustes leídos del teclado.':'Mostrando la referencia de iluminación de esta sesión del GK61X.');
-    }
-  });
-}
 async function navigate(next:Section){if(busy||recording||!canUseSection(capabilities,next))return;section=next;await run(loadSection);}
 function chooseKey(slot:number,shift=false){
   if(busy)return;
@@ -353,7 +378,7 @@ async function saveColors(){
     dirtyColors=false;
     settings=virtualMode?{...makeDemoSettings(demoActiveId),lighting:{...makeDemoSettings(demoActiveId).lighting,mode:13}}:await call<Settings>('read_settings');
     populate(settings.lighting);
-    info(capabilities.lighting_readback?'Colores guardados y confirmados.':'Colores enviados. El GK61X no ofrece lectura de confirmación.');
+    info(capabilities.lighting_readback?t("Colores guardados y confirmados."):t("Colores enviados. El GK61X no ofrece lectura de confirmación."));
   });
 }
 async function saveGlobal(){
@@ -364,7 +389,7 @@ async function saveGlobal(){
     const light=await call<Lighting>('apply_lighting',{lighting:{mode,speed,brightness,option,rgb:mode===13?[0,200,200]:rgb(effectColor)}});
     settings={...settings,lighting:light};
     populate(light);
-    info(capabilities.lighting_readback?'Efecto aplicado y confirmado.':'Efecto enviado. El GK61X no ofrece lectura de confirmación.');
+    info(capabilities.lighting_readback?t("Efecto aplicado y confirmado."):t("Efecto enviado. El GK61X no ofrece lectura de confirmación."));
   });
 }
 async function restoreGlobal(){
@@ -373,7 +398,7 @@ async function restoreGlobal(){
     if(settings)settings={...settings,lighting:light};
     populate(light);
     lightChanged=false;
-    info('Iluminación restaurada.');
+    info(t("Iluminación restaurada."));
   });
 }
 async function changeProfile(profile:number){
@@ -382,7 +407,7 @@ async function changeProfile(profile:number){
     settings=await call<Settings>('select_profile',{profile});
     populate(settings.lighting);
     await loadSection();
-    info(capabilities.lighting_readback?'Perfil '+(profile+1)+' activo.':'Selección de perfil '+(profile+1)+' enviada sin lectura de confirmación.');
+    info(capabilities.lighting_readback?t("Perfil ")+(profile+1)+t(" activo."):t("Selección de perfil ")+(profile+1)+t(" enviada sin lectura de confirmación."));
   });
 }
 async function saveKey(){
@@ -394,14 +419,14 @@ async function saveKey(){
     else if(actionType==='mouse')action=[1,0,mouse,0];
     else if(actionType==='disabled')action=[0,0,0,0];
     else if(actionType==='shortcut'){
-      if(modifiers.length>2)throw new Error('Máximo 2 modificadores.');
+      if(modifiers.length>2)throw new Error(t("Máximo 2 modificadores."));
       action=[0,...modifiers,target];
       while(action.length<4)action.push(0);
     }else action=[0,0,target,0];
     canUndo=capabilities.lighting_readback;
     matrix=await call<number[]>('set_key',{profile:settings.profile,fnLayer,slot:keySlot,action});
     loadAction();
-    info('Tecla guardada.');
+    info(t("Tecla guardada."));
   });
 }
 function addKeystroke(){events=[...events,{code:newKey,down:true,delay:50},{code:newKey,down:false,delay:50}];}
@@ -430,7 +455,7 @@ async function saveMacro(){
     const data=await call<MacroData>('save_macro',{index:macroIndex,repeat,events:$state.snapshot(events)});
     events=data.events;
     macroEditable=data.editable;
-    info('Macro '+(macroIndex+1)+' guardada.');
+    info('Macro '+(macroIndex+1)+t(" guardada."));
   });
 }
 async function undo(){
@@ -443,23 +468,86 @@ async function undo(){
     info(text);
   });
 }
-async function exportCopy(){await run(async()=>info('Copia guardada: '+await call<string>('export_snapshot')));}
-async function chooseFile(e:Event){
-  const f=(e.currentTarget as HTMLInputElement).files?.[0];
-  if(!f)return;
-  error='';
-  if(f.size>5*1024*1024){error='El archivo supera 5 MB.';return;}
+async function exportCopy(){await run(async()=>info(t("Copia guardada: ")+await call<string>('export_snapshot')));}
+function resetScreenPlacement(){screenScale=100;screenOffsetX=0;screenOffsetY=0;}
+function clearScreenDraft(){
   if(screenUrl)URL.revokeObjectURL(screenUrl);
-  screenUrl=URL.createObjectURL(f);
-  screenName=f.name;
-  screenBytes=Array.from(new Uint8Array(await f.arrayBuffer()));
+  screenUrl='';screenName='';screenBytes=[];
+  resetScreenPlacement();
+}
+function clearSavedScreenPreview(){
+  if(savedScreenUrl)URL.revokeObjectURL(savedScreenUrl);
+  savedScreenUrl='';savedScreenName='';savedScreenPlacement='';
+}
+function imageSource(bytes:number[]){
+  const type=bytes[0]===71?'image/gif':bytes[0]===255?'image/jpeg':'image/png';
+  return URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type}));
+}
+function thumbnailSource(bytes:number[]){
+  // Small 128px thumbnails only; source files remain in the native archive.
+  let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+  return 'data:image/png;base64,'+btoa(binary);
+}
+async function refreshScreenImages(){screenImages=await call<ScreenImageSummary[]>('list_screen_images');}
+async function showSavedScreen(slot:number){
+  clearSavedScreenPreview();
+  const saved=await call<SavedScreenImage|null>('read_screen_image',{slot});
+  if(!saved)return;
+  savedScreenUrl=imageSource(saved.bytes);
+  savedScreenName=saved.name;
+  savedScreenPlacement=`translate(${saved.transform.offset_x}%, ${saved.transform.offset_y}%) scale(${saved.transform.scale})`;
+}
+async function selectScreenSlot(slot:number){
+  await run(async()=>{clearScreenDraft();screenSlot=slot;await showSavedScreen(slot);});
+}
+function closeScreenPreview(){clearScreenDraft();clearSavedScreenPreview();}
+
+async function chooseFile(e:Event){
+  const input=e.currentTarget as HTMLInputElement;
+  const f=input.files?.[0];
+  if(!f)return;
+  await run(async()=>{
+    if(f.size>5*1024*1024)throw new Error(t("El archivo supera 5 MB."));
+    const bytes=Array.from(new Uint8Array(await f.arrayBuffer()));
+    const url=URL.createObjectURL(f);
+    try{
+      await new Promise<void>((resolve,reject)=>{
+        const image=new Image();
+        image.onload=()=>image.naturalWidth>2048||image.naturalHeight>2048
+          ?reject(new Error(t("La imagen supera 2048 × 2048 píxeles."))):resolve();
+        image.onerror=()=>reject(new Error(t("No se pudo abrir la imagen. Selecciona un PNG, JPG o GIF válido.")));
+        image.src=url;
+      });
+    }catch(e){URL.revokeObjectURL(url);throw e;}
+    if(screenUrl)URL.revokeObjectURL(screenUrl);
+    screenUrl=url;
+    screenName=f.name;
+    screenBytes=bytes;
+    screenSlot=bytes[0]===71?1:0;
+    resetScreenPlacement();
+  });
+  input.value='';
 }
 async function upload(){
   await run(async()=>{
     uploading=true;
     progress=0;
-    try{info(await call<string>('upload_screen',{bytes:$state.snapshot(screenBytes),slot:screenSlot,frameDelay}));}
-    finally{uploading=false;}
+    try{
+      const result=await call<ScreenUploadResult>('upload_screen',{bytes:$state.snapshot(screenBytes),name:screenName,slot:screenSlot,frameDelay,transform:{scale:screenScale/100,offset_x:screenOffsetX,offset_y:screenOffsetY}});
+      // Clear the draft only after a successful transfer; keep it on failure.
+      clearScreenDraft();
+      clearSavedScreenPreview();
+      screenSlot=result.slot;
+      info(result.message);
+      if(result.archive_warning){
+        clearSavedScreenPreview();
+        error=t('La imagen se envió, pero no se pudo guardar la copia local: ')+result.archive_warning;
+      }else{
+        try{await refreshScreenImages();await showSavedScreen(screenSlot);}
+        catch(e){error=t('La imagen se envió, pero no se pudo actualizar la galería local: ')+String(e);}
+      }
+    }
+    finally{uploading=false;progress=0;}
   });
 }
 async function clock(){
@@ -469,6 +557,11 @@ async function clock(){
   });
 }
 onMount(()=>{
+  const updateClock=()=>{currentTime=new Date();};
+  updateClock();
+  const clockTimer=window.setInterval(updateClock,1000);
+  window.addEventListener('focus',updateClock);
+  document.addEventListener('visibilitychange',updateClock);
   scanDevices(true);
   const poll=window.setInterval(()=>{if(view==='hub'&&!busy)scanDevices(true);},2500);
   const stopDrag=()=>{isDragging=false;};
@@ -477,14 +570,18 @@ onMount(()=>{
   if(desktop)listen<number>('screen-progress',e=>progress=e.payload).then(f=>off=f);
   return()=>{
     window.clearInterval(poll);
+    window.clearInterval(clockTimer);
+    window.removeEventListener('focus',updateClock);
+    document.removeEventListener('visibilitychange',updateClock);
     window.removeEventListener('pointerup',stopDrag);
     off?.();
     if(screenUrl)URL.revokeObjectURL(screenUrl);
+    clearSavedScreenPreview();
   };
 });
 </script>
 
-<svelte:head><title>ZeroKey · {view==='hub'?'Dispositivos':(settings?.model_name??'Configurador')}</title></svelte:head>
+<svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):(settings?.model_name??t("Configurador"))}</title></svelte:head>
 
 {#if view === 'hub'}
   <div class="hub-shell">
@@ -498,13 +595,25 @@ onMount(()=>{
         <strong>ZERO<span>KEY</span></strong>
       </div>
 
-      <button class="icon-btn" onclick={()=>scanDevices(false)} disabled={busy} title="Buscar dispositivos USB">
-        ↻
-      </button>
+      <div class="hub-tools">
+        <label class="language-picker" title={t("Idioma de la aplicación")}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>
+          <select aria-label={t("Idioma de la aplicación")} bind:value={locale}>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+          <svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+      <a class="repo-link" href="https://github.com/markawaii/zerokey" target="_blank" rel="noopener noreferrer" onclick={openRepository} title={t("Abrir el repositorio en GitHub")}>
+        <img src={githubLogo} alt="" width="16" height="16"/>
+        <span>GitHub</span>
+        <svg class="external-arrow" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      </div>
     </header>
 
     <div class="hub-content">
-      <h1>Mis dispositivos</h1>
+      <h1>{t("Mis dispositivos")}</h1>
 
       {#if devices.length > 0}
         <div class="hub-grid">
@@ -537,15 +646,14 @@ onMount(()=>{
                   <i class="online-dot"></i>
                   {dev.name}
                 </span>
-                <small>{spec.layout.length} teclas</small>
+                <small>{spec.layout.length} {t("teclas")}</small>
               </div>
             </button>
           {/each}
         </div>
       {:else}
         <div class="hub-empty">
-          <p>Conecta tu teclado por USB</p>
-          <button class="button secondary compact" onclick={()=>scanDevices(false)}>Buscar de nuevo</button>
+          <p>{t("Conecta tu teclado por USB")}</p>
         </div>
       {/if}
     </div>
@@ -563,15 +671,15 @@ onMount(()=>{
       <small class="ver">0.2</small>
     </div>
 
-    <button class="device-switch-btn" onclick={backToHub} disabled={busy||recording} title="Cambiar de teclado">
+    <button class="device-switch-btn" onclick={backToHub} disabled={busy||recording} title={t("Cambiar de teclado")}>
       <span class="back-arrow">‹</span>
       <i class="online-dot"></i>
-      <strong>{settings?.model_name??'Dispositivos'}</strong>
+      <strong>{settings?.model_name??t("Dispositivos")}</strong>
     </button>
 
-    <nav aria-label="Personalización">
+    <nav aria-label={t("Personalización")}>
       {#each tabs as tab}
-        <button class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?"Esta función todavía no está implementada para este teclado":tab.label} onclick={()=>navigate(tab.id)}>
+        <button class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?t("Esta función todavía no está implementada para este teclado"):t(tab.label??'')} onclick={()=>navigate(tab.id)}>
           <span class="nav-icon" aria-hidden="true">
             {#if tab.id==='keys'}
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 8h2M11 8h2M15 8h2M7 12h2M11 12h6M7 16h10" stroke-linecap="round"/></svg>
@@ -585,45 +693,50 @@ onMount(()=>{
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
             {/if}
           </span>
-          <span>{tab.label}</span>
+          <span>{t(tab.label??'')}</span>
           {#if section===tab.id}<b></b>{/if}
         </button>
       {/each}
     </nav>
 
-    <div class="local-badge" title="Sin cuentas ni telemetría">
-      <i class="mint-dot"></i>
-      <span>Local · Cero telemetría</span>
-    </div>
+
   </aside>
 
   <main>
     <header>
       <div class="header-left">
-        <h1>{tabs.find(t=>t.id===section)?.label}</h1>
+        <h1>{t(tabs.find(t=>t.id===section)?.label??'')}</h1>
 
         {#if section==='lighting'}
           <div class="segmented">
-            <button class:chosen={lightTab==='effects'} onclick={()=>lightTab='effects'}>Efectos</button>
-            <button class:chosen={lightTab==='perkey'} onclick={()=>lightTab='perkey'}>Por tecla</button>
+            <button class:chosen={lightTab==='effects'} onclick={()=>lightTab='effects'}>{t("Efectos")}</button>
+            <button class:chosen={lightTab==='perkey'} onclick={()=>lightTab='perkey'}>{t("Por tecla")}</button>
           </div>
         {:else if section==='keys'}
           <div class="segmented">
-            <button class:chosen={!fnLayer} disabled={busy} onclick={()=>{fnLayer=false;run(loadSection);}}>Principal</button>
-            <button class:chosen={fnLayer} disabled={busy} onclick={()=>{fnLayer=true;run(loadSection);}}>Capa Fn</button>
+            <button class:chosen={!fnLayer} disabled={busy} onclick={()=>{fnLayer=false;run(loadSection);}}>{t("Principal")}</button>
+            <button class:chosen={fnLayer} disabled={busy} onclick={()=>{fnLayer=true;run(loadSection);}}>{t("Capa Fn")}</button>
           </div>
         {/if}
       </div>
 
       <div class="header-actions">
-        <div class="profiles" aria-label="Perfil del teclado">
-          <span>PERFIL</span>
+        <label class="language-picker" title={t("Idioma de la aplicación")}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>
+          <select aria-label={t("Idioma de la aplicación")} bind:value={locale}>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+          <svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+        <div class="profiles" aria-label={t("Perfil del teclado")}>
+          <span>{t("PERFIL")}</span>
           {#each [0,1,2] as p}
             <button
               class:chosen={settings?.profile===p}
               disabled={!settings||busy||recording}
               onclick={()=>changeProfile(p)}
-              aria-label={'Activar perfil '+(p+1)}
+              aria-label={t("Activar perfil ")+(p+1)}
               aria-pressed={settings?.profile===p}
             >
               {String(p+1).padStart(2,'0')}
@@ -636,40 +749,36 @@ onMount(()=>{
           {settings&&!virtualMode?'USB':busy?'…':'Offline'}
         </span>
 
-        <button class="icon-button" aria-label="Volver a leer el teclado" title="Volver a leer el teclado" disabled={busy||recording} onclick={refresh}>
-          ↻
-        </button>
+
       </div>
     </header>
 
     <div aria-live="polite" aria-atomic="true">
       {#if needsUsbPermission}
         <div class="notice perm-bar">
-          <span>Linux bloquea el acceso directo por USB hasta autorizar el dispositivo.</span>
+          <span>{t("Linux bloquea el acceso directo por USB hasta autorizar el dispositivo.")}</span>
           <button class="button primary compact" disabled={busy} onclick={authorizeUsb}>
-            Habilitar acceso USB
+            {t("Habilitar acceso USB")}
           </button>
         </div>
       {:else if error}
         <div class="notice error">
-          <span><strong>Aviso:</strong> {error}</span>
+          <span><strong>{t("Aviso:")}</strong> {t(error)}</span>
           {#if canUndo}
-            <button disabled={busy||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
+            <button disabled={busy||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>
           {/if}
         </div>
       {:else if message}
         <div class="notice">
           <i class="mint-dot"></i>
-          <span>{message}</span>
+          <span>{t(message)}</span>
         </div>
       {/if}
     </div>
 
     {#if settings&&!capabilities.lighting_readback}
         <div class="notice capability-note" role="note">
-          GK61X: solo está implementado el envío de iluminación y selección de perfil.
-          Los valores de iluminación son una referencia de esta sesión; no se leen del teclado.
-          Remapeo, macros, copias y restauración todavía no están disponibles.
+          {t("GK61X: solo está implementado el envío de iluminación y selección de perfil. Los valores de iluminación son una referencia de esta sesión; no se leen del teclado. Remapeo, macros, copias y restauración todavía no están disponibles.")}
         </div>
     {/if}
 
@@ -680,26 +789,26 @@ onMount(()=>{
         class:effect-wave={section==='lighting'&&lightTab==='effects'&&[3,4,5,10,11,12,15].includes(mode)}
         class:effect-breathe={section==='lighting'&&lightTab==='effects'&&[2,6,16,17,18].includes(mode)}
         style:--board-brightness={section==='lighting'&&lightTab==='effects'?0.25+(brightness/4)*0.75:1}
-        aria-label={'Distribución real de '+(settings?.model_name??'X85 Pro')}
+        aria-label={t("Distribución real de ")+(settings?.model_name??'X85 Pro')}
       >
         <div class="stage-bar">
           {#if section==='lighting'&&lightTab==='perkey'}
             <div class="group-buttons">
-              <button disabled={busy||!settings} onclick={()=>group('all')}>Todas ({layout.length})</button>
+              <button disabled={busy||!settings} onclick={()=>group('all')}>{t("Todas (")}{layout.length})</button>
               <button disabled={busy||!settings} onclick={()=>group('wasd')}>WASD</button>
               {#if layout.some(k=>k.code.startsWith('Arrow'))}
-                <button disabled={busy||!settings} onclick={()=>group('arrows')}>Flechas</button>
+                <button disabled={busy||!settings} onclick={()=>group('arrows')}>{t("Flechas")}</button>
               {/if}
               {#if layout.some(k=>/^F\d+$/.test(k.code))}
-                <button disabled={busy||!settings} onclick={()=>group('function')}>Fila F</button>
+                <button disabled={busy||!settings} onclick={()=>group('function')}>{t("Fila F")}</button>
               {/if}
               <button disabled={busy||!settings} onclick={()=>group('numbers')}>1–0</button>
-              <button disabled={busy} onclick={()=>selected=[]}>Ninguna</button>
+              <button disabled={busy} onclick={()=>selected=[]}>{t("Ninguna")}</button>
             </div>
           {:else if section==='lighting'}
-            <span class="stage-hint">Efecto: <strong>{effects[mode]??'Personalizado'}</strong></span>
+            <span class="stage-hint">{t("Efecto:")} <strong>{t(effects[mode]??'')??t("Personalizado")}</strong></span>
           {:else}
-            <span class="stage-hint">Haz clic en cualquier tecla para asignarle una función</span>
+            <span class="stage-hint">{t("Haz clic en cualquier tecla para asignarle una función")}</span>
           {/if}
 
           <div class="stage-right">
@@ -709,10 +818,10 @@ onMount(()=>{
                 class:active={paintOnClick}
                 disabled={busy||!settings}
                 onclick={()=>paintOnClick=!paintOnClick}
-                title="Pinta automáticamente al hacer clic o arrastrar"
+                title={t("Pinta automáticamente al hacer clic o arrastrar")}
               >
                 <i class="swatch-dot" style:background={brush}></i>
-                Pintar al tocar
+                {t("Pintar al tocar")}
               </button>
             {/if}
             <button
@@ -720,7 +829,7 @@ onMount(()=>{
               class:active={stealthCaps}
               onclick={()=>stealthCaps=!stealthCaps}
             >
-              {stealthCaps?'Keycaps: Stealth':'Keycaps: Original'}
+              {stealthCaps?'Keycaps: Stealth':t("Keycaps: Original")}
             </button>
           </div>
         </div>
@@ -745,9 +854,9 @@ onMount(()=>{
                 onpointerdown={()=>{isDragging=true;}}
                 onpointerenter={()=>handleKeyHover(key.slot)}
                 onclick={e=>chooseKey(key.slot,e.shiftKey)}
-                aria-label={'Tecla '+(key.label||'Espacio')}
+                aria-label={t("Tecla ")+(key.label||t("Espacio"))}
                 aria-pressed={isSelected}
-                title={(key.label||'Espacio')+(section==='keys'?' → '+actionLabel(key.slot):'')}
+                title={(key.label||t("Espacio"))+(section==='keys'?' → '+actionLabel(key.slot):'')}
               >
                 <span class="key-top">
                   <span class="key-legend">{key.label}</span>
@@ -760,22 +869,23 @@ onMount(()=>{
             {/each}
 
             {#if hasKnob}
-              <div class="knob" class:knob-65={!hasScreen} title="Perilla de volumen"><i></i></div>
+              <div class="knob" class:knob-65={!hasScreen} title={t("Perilla de volumen")}><i></i></div>
             {/if}
 
             {#if hasScreen}
               <button
                 class="mini-screen"
-                title="Configurar pantalla TFT"
-                aria-label="Abrir configuración de pantalla"
+                class:has-image={!!screenPreviewUrl}
+                title={t("Configurar pantalla TFT")}
+                aria-label={t("Abrir configuración de pantalla")}
                 onclick={()=>navigate('screen')}
                 disabled={busy}
               >
-                {#if screenUrl}
-                  <img src={screenUrl} alt="Vista previa de pantalla"/>
+                {#if screenPreviewUrl}
+                  <img class="screen-art" src={screenPreviewUrl} style:transform={screenPreviewPlacement} alt={t("Vista previa de pantalla")}/>
                 {:else}
                   <span>{settings?.model_name??'X85'}</span>
-                  <strong>23:20</strong>
+                  <strong><time datetime={currentTime.toISOString()} title={t("Hora local del PC")}>{localTime}</time></strong>
                   <small>P0{(settings?.profile??0)+1}</small>
                 {/if}
               </button>
@@ -791,7 +901,7 @@ onMount(()=>{
           <div class="dock-section">
             <span class="dock-label">COLOR</span>
             <div class="color-picker">
-              <input type="color" aria-label="Color para las teclas seleccionadas" bind:value={brush} disabled={busy||!settings} onchange={()=>paint(brush)}/>
+              <input type="color" aria-label={t("Color para las teclas seleccionadas")} bind:value={brush} disabled={busy||!settings} onchange={()=>paint(brush)}/>
               <code>{brush.toUpperCase()}</code>
             </div>
             <div class="swatches">
@@ -801,37 +911,37 @@ onMount(()=>{
                   style:background={c}
                   style:--swatch-glow={c}
                   title={c}
-                  aria-label={'Pintar selección '+c}
+                  aria-label={t("Pintar selección ")+c}
                   disabled={!settings||busy}
                   onclick={()=>{brush=c;if(selected.length)paint(c);}}
                 ></button>
               {/each}
             </div>
             <button class="button secondary compact" disabled={!settings||busy||!selected.length} onclick={()=>paint()}>
-              Pintar ({selected.length})
+              {t("Pintar (")}{selected.length})
             </button>
           </div>
 
           <div class="dock-divider"></div>
 
           <div class="dock-section palettes-wrap">
-            <span class="dock-label">PALETAS</span>
+            <span class="dock-label">{t("PALETAS")}</span>
             <div class="palette-grid">
               {#each palettes as p,i}
-                <button class="palette" disabled={!settings||busy} onclick={()=>palette(i)} title={'Aplicar paleta '+p.name}>
+                <button class="palette" disabled={!settings||busy} onclick={()=>palette(i)} title={t("Aplicar paleta ")+t(p.name??'')}>
                   <span class="palette-colors">
                     {#each p.colors as c}<i style:background={c}></i>{/each}
                   </span>
-                  <span>{p.name}</span>
+                  <span>{t(p.name??'')}</span>
                 </button>
               {/each}
             </div>
           </div>
 
           <div class="dock-actions">
-            <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
+            <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>
             <button class="button primary" disabled={!settings||busy||!dirtyColors} onclick={saveColors}>
-              {busy?'Guardando…':'Guardar en el teclado'}
+              {busy?t("Guardando…"):t("Guardar en el teclado")}
             </button>
           </div>
         </div>
@@ -839,9 +949,9 @@ onMount(()=>{
         <section class="panel compact-panel">
           <div class="effects-grid">
             <div>
-              <label for="effect">Efecto</label>
+              <label for="effect">{t("Efecto")}</label>
               <select id="effect" bind:value={mode} disabled={!settings||busy} onchange={saveGlobal}>
-                {#each effects as e,i}<option value={i}>{e}</option>{/each}
+                {#each effects as e,i}<option value={i}>{t(e)}</option>{/each}
               </select>
               <div class="quick-effects">
                 {#each [1,2,4,8,13,15] as preset}
@@ -852,20 +962,20 @@ onMount(()=>{
                     disabled={!settings||busy}
                     onclick={()=>{mode=preset;saveGlobal();}}
                   >
-                    {effects[preset]}
+                    {t(effects[preset]??'')}
                   </button>
                 {/each}
               </div>
             </div>
 
             <div>
-              <label for="rainbow">Color del efecto</label>
+              <label for="rainbow">{t("Color del efecto")}</label>
               <div class="effect-color-row">
                 <label class="mod-chip" class:checked={rainbow} for="rainbow">
                   <input id="rainbow" type="checkbox" bind:checked={rainbow} disabled={!settings||busy} onchange={saveGlobal}/>
-                  Multicolor
+                  {t("Multicolor")}
                 </label>
-                <input type="color" aria-label="Color del efecto" bind:value={effectColor} disabled={!settings||busy||rainbow} onchange={saveGlobal}/>
+                <input type="color" aria-label={t("Color del efecto")} bind:value={effectColor} disabled={!settings||busy||rainbow} onchange={saveGlobal}/>
                 <div class="swatches compact">
                   {#each swatches.slice(0,6) as c}
                     <button
@@ -881,7 +991,7 @@ onMount(()=>{
             </div>
 
             <div>
-              <label for="brightness">Brillo <span>{brightness} / 4</span></label>
+              <label for="brightness">{t("Brillo")} <span>{brightness} / 4</span></label>
               <input id="brightness" type="range" min="0" max="4" bind:value={brightness} disabled={!settings||busy} onchange={saveGlobal}/>
               <div class="level-bars" aria-hidden="true">
                 {#each [1,2,3,4] as s}<span class:lit={brightness>=s}></span>{/each}
@@ -889,7 +999,7 @@ onMount(()=>{
             </div>
 
             <div>
-              <label for="speed">Velocidad <span>{speed} / 4</span></label>
+              <label for="speed">{t("Velocidad")} <span>{speed} / 4</span></label>
               <input id="speed" type="range" min="0" max="4" bind:value={speed} disabled={!settings||busy} onchange={saveGlobal}/>
               <div class="level-bars" aria-hidden="true">
                 {#each [1,2,3,4] as s}<span class:lit={speed>=s}></span>{/each}
@@ -898,8 +1008,8 @@ onMount(()=>{
           </div>
 
           <div class="panel-actions">
-            <button class="button secondary" disabled={!settings||busy||!lightChanged||!capabilities.lighting_readback} onclick={restoreGlobal}>Restaurar inicial</button>
-            <button class="button primary" disabled={!settings||busy} onclick={saveGlobal}>{busy?'Aplicando…':'Aplicar efecto'}</button>
+            <button class="button secondary" disabled={!settings||busy||!lightChanged||!capabilities.lighting_readback} onclick={restoreGlobal}>{t("Restaurar inicial")}</button>
+            <button class="button primary" disabled={!settings||busy} onclick={saveGlobal}>{busy?t("Aplicando…"):t("Aplicar efecto")}</button>
           </div>
         </section>
       {/if}
@@ -907,48 +1017,48 @@ onMount(()=>{
     {:else if section==='keys'}
       <section class="panel key-dock">
         <div class="selected-key-card">
-          <div class="selected-cap">{layout.find(k=>k.slot===keySlot)?.label||'Espacio'}</div>
+          <div class="selected-cap">{layout.find(k=>k.slot===keySlot)?.label||t("Espacio")}</div>
           <div>
-            <span class="dock-label">{layout.find(k=>k.slot===keySlot)?.code} · {fnLayer?'CAPA FN':'PRINCIPAL'}</span>
-            <strong>{actionLabel(keySlot)||'Sin leer'}</strong>
+            <span class="dock-label">{layout.find(k=>k.slot===keySlot)?.code} · {fnLayer?t("CAPA FN"):'PRINCIPAL'}</span>
+            <strong>{actionLabel(keySlot)||t("Sin leer")}</strong>
           </div>
         </div>
 
         <div class="key-controls">
           <div>
-            <label for="action-type">Función</label>
+            <label for="action-type">{t("Función")}</label>
             <select id="action-type" bind:value={actionType} disabled={busy||!settings}>
-              <option value="key">Tecla</option>
-              <option value="shortcut">Atajo de teclado</option>
+              <option value="key">{t("Tecla")}</option>
+              <option value="shortcut">{t("Atajo de teclado")}</option>
               <option value="media">Multimedia</option>
-              <option value="mouse">Botón del ratón</option>
+              <option value="mouse">{t("Botón del ratón")}</option>
               <option value="macro">Macro</option>
-              <option value="disabled">Sin función</option>
+              <option value="disabled">{t("Sin función")}</option>
             </select>
           </div>
 
           <div>
             {#if actionType==='key'||actionType==='shortcut'}
-              <label for="target-key">Tecla de destino</label>
+              <label for="target-key">{t("Tecla de destino")}</label>
               <select id="target-key" bind:value={target} disabled={busy||!settings}>
-                {#each keyOptions as k}<option value={k.id}>{k.label}</option>{/each}
+                {#each keyOptions as k}<option value={k.id}>{t(k.label??'')}</option>{/each}
               </select>
             {:else if actionType==='media'}
-              <label for="media">Acción multimedia</label>
+              <label for="media">{t("Acción multimedia")}</label>
               <select id="media" bind:value={media}>
-                {#each mediaKeys as k}<option value={k.id}>{k.label}</option>{/each}
+                {#each mediaKeys as k}<option value={k.id}>{t(k.label??'')}</option>{/each}
               </select>
             {:else if actionType==='mouse'}
-              <label for="mouse">Botón</label>
+              <label for="mouse">{t("Botón")}</label>
               <select id="mouse" bind:value={mouse}>
-                <option value={240}>Izquierdo</option>
-                <option value={241}>Derecho</option>
-                <option value={242}>Central</option>
-                <option value={243}>Atrás</option>
-                <option value={244}>Adelante</option>
+                <option value={240}>{t("Izquierdo")}</option>
+                <option value={241}>{t("Derecho")}</option>
+                <option value={242}>{t("Central")}</option>
+                <option value={243}>{t("Atrás")}</option>
+                <option value={244}>{t("Adelante")}</option>
               </select>
             {:else if actionType==='macro'}
-              <label for="assign-macro">Macro guardada</label>
+              <label for="assign-macro">{t("Macro guardada")}</label>
               <select id="assign-macro" bind:value={assignMacro}>
                 {#each Array.from({length:50},(_,i)=>i) as i}<option value={i}>Macro {i+1}</option>{/each}
               </select>
@@ -968,20 +1078,20 @@ onMount(()=>{
 
           {#if actionType==='macro'}
             <div>
-              <label for="playback">Reproducción</label>
+              <label for="playback">{t("Reproducción")}</label>
               <select id="playback" bind:value={playback}>
-                <option value={0}>Repeticiones</option>
-                <option value={1}>Alternar on/off</option>
-                <option value={2}>Mientras se pulsa</option>
+                <option value={0}>{t("Repeticiones")}</option>
+                <option value={1}>{t("Alternar on/off")}</option>
+                <option value={2}>{t("Mientras se pulsa")}</option>
               </select>
             </div>
           {/if}
         </div>
 
         <div class="dock-actions">
-          <button class="button secondary" disabled={busy||!settings||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
+          <button class="button secondary" disabled={busy||!settings||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>
           <button class="button primary" disabled={busy||!settings||matrix.length!==512||(keySlot===fnSlot&&!fnLayer)} onclick={saveKey}>
-            {busy?'Guardando…':'Guardar asignación'}
+            {busy?t("Guardando…"):t("Guardar asignación")}
           </button>
         </div>
       </section>
@@ -989,7 +1099,7 @@ onMount(()=>{
     {:else if section==='macros'}
       <div class="macro-toolbar panel">
         <div>
-          <label for="macro-slot">Ranura</label>
+          <label for="macro-slot">{t("Ranura")}</label>
           <select id="macro-slot" bind:value={macroIndex} disabled={busy||recording} onchange={()=>run(loadSection)}>
             {#each Array.from({length:50},(_,i)=>i) as i}
               <option value={i}>Macro {String(i+1).padStart(2,'0')}</option>
@@ -997,18 +1107,18 @@ onMount(()=>{
           </select>
         </div>
         <div>
-          <label for="repeat">Repeticiones</label>
+          <label for="repeat">{t("Repeticiones")}</label>
           <input id="repeat" type="number" min="1" max="65535" bind:value={repeat} disabled={busy||recording}/>
         </div>
         <div class="memory">
           <strong>{macroBytes} <span>/ 256 B</span></strong>
-          <progress value={macroBytes} max="256" aria-label="Memoria utilizada por la macro"></progress>
+          <progress value={macroBytes} max="256" aria-label={t("Memoria utilizada por la macro")}></progress>
         </div>
-        <button class="button secondary" disabled={busy||recording} onclick={()=>{events=[];macroEditable=true;}}>Limpiar</button>
+        <button class="button secondary" disabled={busy||recording} onclick={()=>{events=[];macroEditable=true;}}>{t("Limpiar")}</button>
       </div>
 
       {#if !macroEditable}
-        <div class="notice error">Macro con formato nativo. Usa Limpiar para reemplazarla.</div>
+        <div class="notice error">{t("Macro con formato nativo. Usa Limpiar para reemplazarla.")}</div>
       {/if}
 
       <section class="panel">
@@ -1020,24 +1130,24 @@ onMount(()=>{
             onpointerdown={e=>{if(recording)e.preventDefault();}}
             onclick={()=>{if(recording)stopRecording();else{recording=true;recordTime=performance.now();document.getElementById('record-area')?.focus();}}}
           >
-            {recording?'■ Detener':'● Grabar teclas'}
+            {recording?t("■ Detener"):t("● Grabar teclas")}
           </button>
           <input
             id="record-area"
             class="record-input"
-            aria-label="Zona de grabación de macro"
+            aria-label={t("Zona de grabación de macro")}
             readonly
-            placeholder={recording?'Pulsa las teclas ahora…':'Pulsa Grabar o añade teclas manualmente abajo'}
+            placeholder={recording?t("Pulsa las teclas ahora…"):t("Pulsa Grabar o añade teclas manualmente abajo")}
             onkeydown={e=>recordKey(e,true)}
             onkeyup={e=>recordKey(e,false)}
             onblur={()=>{if(recording)stopRecording();}}
             class:recording
           />
           <div class="add-event">
-            <select aria-label="Tecla para añadir a la macro" bind:value={newKey} disabled={recording||busy||!macroEditable}>
-              {#each keyOptions as k}<option value={k.id}>{k.label}</option>{/each}
+            <select aria-label={t("Tecla para añadir a la macro")} bind:value={newKey} disabled={recording||busy||!macroEditable}>
+              {#each keyOptions as k}<option value={k.id}>{t(k.label??'')}</option>{/each}
             </select>
-            <button class="button secondary" disabled={recording||busy||!settings||!macroEditable} onclick={addKeystroke}>+ Añadir</button>
+            <button class="button secondary" disabled={recording||busy||!settings||!macroEditable} onclick={addKeystroke}>{t("+ Añadir")}</button>
           </div>
         </div>
 
@@ -1045,83 +1155,123 @@ onMount(()=>{
           <div class="event-table">
             <div class="event-head">
               <span>#</span>
-              <span>Tecla</span>
-              <span>Acción</span>
-              <span>Espera (ms)</span>
+              <span>{t("Tecla")}</span>
+              <span>{t("Acción")}</span>
+              <span>{t("Espera (ms)")}</span>
               <span></span>
             </div>
             {#each events as e,i}
               <div class="event-row">
                 <span class="event-index">{String(i+1).padStart(2,'0')}</span>
-                <select aria-label={'Tecla evento '+(i+1)} bind:value={e.code} disabled={recording||busy||!macroEditable}>
-                  {#each keyOptions as k}<option value={k.id}>{k.label}</option>{/each}
-                  {#each [240,241,242,243,244] as c}<option value={c}>Ratón {c-239}</option>{/each}
+                <select aria-label={t("Tecla evento ")+(i+1)} bind:value={e.code} disabled={recording||busy||!macroEditable}>
+                  {#each keyOptions as k}<option value={k.id}>{t(k.label??'')}</option>{/each}
+                  {#each [240,241,242,243,244] as c}<option value={c}>{t("Ratón")} {c-239}</option>{/each}
                 </select>
-                <select aria-label={'Acción evento '+(i+1)} bind:value={e.down} disabled={recording||busy||!macroEditable}>
-                  <option value={true}>Pulsar ↓</option>
-                  <option value={false}>Soltar ↑</option>
+                <select aria-label={t("Acción evento ")+(i+1)} bind:value={e.down} disabled={recording||busy||!macroEditable}>
+                  <option value={true}>{t("Pulsar ↓")}</option>
+                  <option value={false}>{t("Soltar ↑")}</option>
                 </select>
-                <input type="number" min="0" max="65535" aria-label={'Espera evento '+(i+1)} bind:value={e.delay} disabled={recording||busy||!macroEditable}/>
-                <button class="icon-button danger" aria-label={'Eliminar evento '+(i+1)} disabled={recording||busy||!macroEditable} onclick={()=>events=events.filter((_,j)=>j!==i)}>×</button>
+                <input type="number" min="0" max="65535" aria-label={t("Espera evento ")+(i+1)} bind:value={e.delay} disabled={recording||busy||!macroEditable}/>
+                <button class="icon-button danger" aria-label={t("Eliminar evento ")+(i+1)} disabled={recording||busy||!macroEditable} onclick={()=>events=events.filter((_,j)=>j!==i)}>×</button>
               </div>
             {/each}
           </div>
         {:else}
           <div class="empty-sequence">
-            <strong>Sin eventos en esta ranura</strong>
+            <strong>{t("Sin eventos en esta ranura")}</strong>
           </div>
         {/if}
 
         <div class="panel-actions">
-          <button class="button secondary" disabled={busy||recording||!settings||!capabilities.lighting_readback} onclick={undo}>Deshacer</button>
+          <button class="button secondary" disabled={busy||recording||!settings||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>
           <button class="button primary" disabled={!settings||busy||recording||!macroEditable||macroBytes>256} onclick={saveMacro}>
-            {busy?'Guardando…':'Guardar macro en el teclado'}
+            {busy?t("Guardando…"):t("Guardar macro en el teclado")}
           </button>
         </div>
       </section>
 
     {:else if section==='screen'&&hasScreen}
+      <section class="panel screen-library" aria-label={t('Imágenes por ranura')}>
+        <h2>{t('Imagen y GIF del teclado')}</h2>
+        <p>{t('Copias locales de los envíos completados desde ZeroKey. No es una lectura de la memoria del teclado.')}</p>
+        <div class="screen-slots">
+          {#each [0,1] as slot}
+            {@const image=screenImages.find(image=>image.slot===slot)}
+            <button class="screen-slot" class:chosen={screenSlot===slot} disabled={busy} aria-pressed={screenSlot===slot} aria-label={t('Ver ')+screenSlotName(slot)} onclick={()=>selectScreenSlot(slot)}>
+              <span class="slot-thumbnail">
+                {#if image?.thumbnail_png.length}<img src={thumbnailSource(image.thumbnail_png)} alt=""/>{:else}<span aria-hidden="true">▧</span>{/if}
+              </span>
+              <strong>{screenSlotName(slot)}</strong>
+              <small>{image?.name||t('Sin registro local')}</small>
+            </button>
+          {/each}
+        </div>
+      </section>
       <div class="screen-grid">
         <section class="panel screen-preview">
           <div class="screen-housing">
-            <div class="screen-display">
-              {#if screenUrl}
-                <img src={screenUrl} alt="Vista previa de imagen seleccionada"/>
+            <div class="screen-display" class:has-image={!!screenPreviewUrl}>
+              {#if screenPreviewUrl}
+                <img class="screen-art" src={screenPreviewUrl} style:transform={screenPreviewPlacement} alt={t("Vista previa de imagen seleccionada")}/>
               {:else}
                 <span>{settings?.vendor?.toUpperCase()??'ATTACK SHARK'}</span>
-                <strong>23:20</strong>
+                <strong><time datetime={currentTime.toISOString()} title={t("Hora local del PC")}>{localTime}</time></strong>
                 <small>{settings?.model_name??'X85 PRO'}</small>
               {/if}
             </div>
           </div>
-          <p>TFT 128 × 128 px</p>
-          <button class="button secondary compact" disabled={!settings||busy} onclick={clock}>Sincronizar reloj</button>
+          <p>TFT 128 × 128 px · {screenBytes.length?t('Imagen por enviar'):savedScreenUrl?t('Última imagen enviada'):t('Reloj del PC')}</p>
+          {#if screenName||savedScreenName}<small class="screen-filename">{screenName||savedScreenName}</small>{/if}
+          {#if screenPreviewUrl}
+            <button class="button secondary compact" disabled={busy} onclick={closeScreenPreview}>{t('Cerrar vista previa')}</button>
+          {/if}
+          <button class="button secondary compact" disabled={!settings||busy} onclick={clock}>{t("Sincronizar reloj")}</button>
         </section>
 
         <section class="panel">
           <label class="file-drop" for="screen-file">
             <span>↥</span>
-            <strong>{screenName||'Seleccionar PNG, JPG o GIF (máx. 5 MB)'}</strong>
+            <strong>{screenName||t("Seleccionar PNG, JPG o GIF (máx. 5 MB)")}</strong>
           </label>
           <input id="screen-file" class="file-input" type="file" accept="image/png,image/jpeg,image/gif" disabled={busy} onchange={chooseFile}/>
+          {#if screenUrl}
+            <fieldset class="screen-adjustments" disabled={busy}>
+              <legend>{t("Encuadre de la imagen")}</legend>
+              <div class="screen-adjustment">
+                <label for="screen-scale">{t("Tamaño")} <output for="screen-scale">{screenScale}%</output></label>
+                <input id="screen-scale" type="range" min="25" max="400" step="5" bind:value={screenScale}/>
+              </div>
+              <div class="screen-adjustment">
+                <label for="screen-x">{t("Posición horizontal")} <output for="screen-x">{screenOffsetX}%</output></label>
+                <input id="screen-x" type="range" min="-100" max="100" step="1" bind:value={screenOffsetX}/>
+                <div class="range-directions" aria-hidden="true"><span>{t("Izquierda")}</span><span>{t("Derecha")}</span></div>
+              </div>
+              <div class="screen-adjustment">
+                <label for="screen-y">{t("Posición vertical")} <output for="screen-y">{screenOffsetY}%</output></label>
+                <input id="screen-y" type="range" min="-100" max="100" step="1" bind:value={screenOffsetY}/>
+                <div class="range-directions" aria-hidden="true"><span>{t("Arriba")}</span><span>{t("Abajo")}</span></div>
+              </div>
+              <button type="button" class="button secondary compact" onclick={resetScreenPlacement}>{t("Restablecer encuadre")}</button>
+              <p>{t("El área visible es lo que se enviará. El ajuste se aplica a todos los fotogramas del GIF; las zonas vacías quedan negras.")}</p>
+            </fieldset>
+          {/if}
           <div class="field-row">
             <div>
-              <label for="screen-slot">Ranura</label>
-              <select id="screen-slot" bind:value={screenSlot} disabled={busy}>
-                {#each [0,1,2,3,4] as i}<option value={i}>Imagen {i+1}</option>{/each}
-              </select>
+              <label for="screen-destination">{t('Destino')}</label>
+              <input id="screen-destination" class="screen-destination" readonly value={screenSlotName(screenSlot)}/>
+              <small class="screen-destination-hint">{t('El destino se elige automáticamente según el archivo.')}</small>
             </div>
             <div>
-              <label for="frame-delay">Intervalo GIF (1–255)</label>
-              <input id="frame-delay" type="number" min="1" max="255" bind:value={frameDelay} disabled={busy}/>
+              <label for="frame-delay">{t("Intervalo GIF (1–255)")}</label>
+              <input id="frame-delay" type="number" min="1" max="255" bind:value={frameDelay} disabled={busy||screenSlot===0}/>
             </div>
           </div>
           {#if uploading}
-            <progress value={progress} max="100" aria-label="Progreso del envío a pantalla"></progress>
+            <progress value={progress} max="100" aria-label={t("Progreso del envío a pantalla")}></progress>
           {/if}
           <div class="panel-actions">
             <button class="button primary" disabled={!settings||busy||!screenBytes.length} onclick={upload}>
-              {uploading?`Enviando ${progress}%…`:'Enviar a la pantalla'}
+              {uploading?t(`Enviando ${progress}%…`):t("Enviar a la pantalla")}
             </button>
           </div>
         </section>
@@ -1132,30 +1282,30 @@ onMount(()=>{
         <section class="panel">
           <h2>Hardware</h2>
           <dl>
-            <div><dt>Modelo</dt><dd>{settings?`${settings.vendor} ${settings.model_name}`:'Attack Shark X85 Pro'}</dd></div>
+            <div><dt>{t("Modelo")}</dt><dd>{settings?`${settings.vendor} ${settings.model_name}`:'Attack Shark X85 Pro'}</dd></div>
             <div><dt>Firmware</dt><dd class="mono">{settings?.firmware??'—'}</dd></div>
-            <div><dt>Perfil activo</dt><dd class="mono">{settings?(settings.profile+1)+' / 3':'—'}</dd></div>
+            <div><dt>{t("Perfil activo")}</dt><dd class="mono">{settings?(settings.profile+1)+' / 3':'—'}</dd></div>
             <div><dt>Debounce</dt><dd class="mono">{settings?.debounce??'—'} ms</dd></div>
             <div><dt>ID / USB</dt><dd class="mono">{settings?`${settings.usb_id} · ID ${settings.device_id}`:'3151:4015 · ID 1724'}</dd></div>
           </dl>
         </section>
 
         <section class="panel device-actions-card">
-          <h2>Copias de seguridad</h2>
+          <h2>{t("Copias de seguridad")}</h2>
           <div class="action-row">
             <div>
-              <strong>Exportar configuración</strong>
-              <small>{capabilities.lighting_readback?"Mapas de teclas, capa Fn, colores y macros":"La lectura de configuración del GK61X aún no está implementada"}</small>
+              <strong>{t("Exportar configuración")}</strong>
+              <small>{capabilities.lighting_readback?t("Mapas de teclas, capa Fn, colores y macros"):t("La lectura de configuración del GK61X aún no está implementada")}</small>
             </div>
-            <button class="button primary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={exportCopy}>Guardar copia local</button>
+            <button class="button primary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={exportCopy}>{t("Guardar copia local")}</button>
           </div>
           <hr/>
           <div class="action-row">
             <div>
-              <strong>Restaurar estado previo</strong>
-              <small>{capabilities.lighting_readback?"Solo copias identificadas de este teclado. Sin número de serie, se limitan a esta ejecución.":"No hay estado previo leído del GK61X para restaurar"}</small>
+              <strong>{t("Restaurar estado previo")}</strong>
+              <small>{capabilities.lighting_readback?t("Solo copias identificadas de este teclado. Sin número de serie, se limitan a esta ejecución."):t("No hay estado previo leído del GK61X para restaurar")}</small>
             </div>
-            <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>Restaurar último cambio</button>
+            <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>{t("Restaurar último cambio")}</button>
           </div>
         </section>
       </div>

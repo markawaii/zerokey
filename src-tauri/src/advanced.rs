@@ -1,7 +1,7 @@
 use super::{gk6x_crc16, Keyboard, Lighting, Protocol, Result};
 use serde::{Deserialize,Serialize};
-use std::{thread,time::Duration,io::Cursor};
-use image::{AnimationDecoder,ImageDecoder,DynamicImage};
+use std::{thread,time::Duration};
+use image::DynamicImage;
 
 pub const DEFAULT_MATRIX_JSON:&str=include_str!("default_matrix.json");
 
@@ -452,21 +452,18 @@ impl Keyboard {
     pub fn screen_language(&self,alternative:bool)->Result<()> {
         self.check_id()?;self.send_advanced(&[0x27,u8::from(alternative)],&[])
     }
-    pub fn upload_screen(&self,bytes:&[u8],slot:u8,frame_delay:u8,mut progress:impl FnMut(u32))->Result<usize>{
+    pub fn upload_screen(&self,bytes:&[u8],slot:u8,frame_delay:u8,progress:impl FnMut(u32))->Result<usize>{
+        self.upload_screen_adjusted(bytes,slot,frame_delay,crate::screen::ScreenTransform::default(),progress)
+    }
+
+    pub fn upload_screen_adjusted(&self,bytes:&[u8],slot:u8,frame_delay:u8,transform:crate::screen::ScreenTransform,mut progress:impl FnMut(u32))->Result<usize>{
+        transform.validate()?;
         if slot>4||bytes.len()>5*1024*1024||frame_delay==0{return Err("Imagen o ranura de pantalla fuera de rango".into());}
-        let mut limits=image::Limits::default();limits.max_image_width=Some(2048);limits.max_image_height=Some(2048);limits.max_alloc=Some(64*1024*1024);
-        let frames:Vec<DynamicImage>=if bytes.starts_with(b"GIF8"){
-            let mut decoder=image::codecs::gif::GifDecoder::new(Cursor::new(bytes)).map_err(|e|e.to_string())?;
-            decoder.set_limits(limits).map_err(|e|e.to_string())?;
-            let frames=decoder.into_frames().take(21).collect::<std::result::Result<Vec<_>,_>>().map_err(|e|e.to_string())?;
-            if frames.len()>20{return Err("El GIF supera 20 fotogramas. Recórtalo antes de enviarlo".into());}
-            frames.into_iter().map(|f|DynamicImage::ImageRgba8(f.into_buffer())).collect()
-        }else{
-            let mut reader=image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e|e.to_string())?;
-            reader.limits(limits);vec![reader.decode().map_err(|e|e.to_string())?]
-        };
-        if frames.is_empty(){return Err("La imagen no contiene fotogramas".into());}
+        let frames=crate::screen::prepare_frames(bytes,transform)?;
         self.check_id()?;let count=frames.len() as u8;
+        // Vendor driver sends still images with delay 0; animations retain
+        // their frame interval. Both use the default TFT destination bank.
+        let frame_delay=if count==1 {0}else{frame_delay};
         for (frame_index,img) in frames.iter().enumerate(){
             let data=rgb565(img);let len=data.len();
             let mut header=[0u8;7];header[0]=0xa5;header[1]=frame_index as u8;header[2]=count;header[3]=frame_delay;header[4]=len as u8;header[5]=(len>>8) as u8;
