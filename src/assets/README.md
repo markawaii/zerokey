@@ -29,3 +29,11 @@ These references were selected by the user through Google Images. They are used 
 Edit instructions for both cutouts: remove only the white background and large blank margins; preserve the complete keyboard, original layout, key legends, colors, RGB, knob where present, perspective and proportions; do not add or remove parts; output a tightly framed landscape PNG with real alpha transparency and small even margins. The cards load the resulting files locally and do not contact image hosts.
 
 GK61 blue/pink edit instructions (built-in imagegen): remove only the white background, detached drop shadow and large empty margins; preserve the full black case, blue keycaps, pink Esc and Enter, both pink split spacebars, central knob, labels, layout, colors and proportions; tightly frame on a transparent landscape canvas.
+
+## User-selected HyperX Cloud Flight S cover
+
+- [User-provided image](https://cl-cenco-pim-resizer.ecomm.cencosud.com/unsafe/adaptive-fit-in/640x0/filters:quality(75)/prd-cl/product-medias/12f149a1-73ff-4de9-a947-efd8ff9c297a/MKYN9U3QMP/MKYN9U3QMP-1/1737468919893-MKYN9U3QMP-1-0.png)
+
+The server responds with WebP despite the `.png` URL. `cloud-flight-s-source.webp` preserves that response; `cloud-flight-s.png` is its deterministic PNG conversion. `cloud-flight-s-cutout.png` is the transparent derivative used by the local hub and workspace. Product imagery and HyperX trademarks belong to their respective owners; this source does not establish an open redistribution license.
+
+Built-in imagegen edit prompt: remove only the white background (including inside the headband); preserve the black headset, HyperX logo, textures, microphone boom, perspective and proportions; preserve the full product with small margins; output genuine transparent PNG. No runtime requests to the image host.

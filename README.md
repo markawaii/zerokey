@@ -2,7 +2,7 @@
 
 **Tus teclados y tu ratón, en un solo lugar. Sin cuentas ni telemetría.**
 
-Configura tus teclados mecánicos desde una aplicación de escritorio para **Linux y Windows**: iluminación RGB, asignación de teclas, macros y pantalla, según el modelo. También permite configurar el Logitech G PRO X Superlight en Linux.
+Configura tus teclados mecánicos desde una aplicación de escritorio para **Linux y Windows**: iluminación RGB, asignación de teclas, macros y pantalla, según el modelo. También permite configurar el Logitech G PRO X Superlight en Linux y consultar el estado del HyperX Cloud Flight S de forma experimental.
 
 [Descargas](https://github.com/markawaii/zerokey/releases) · [Guía de uso](docs/USAGE.md) · [Reportar un problema](https://github.com/markawaii/zerokey/issues)
 
@@ -25,6 +25,7 @@ Todo se procesa en tu PC. Los teclados requieren **conexión por cable USB**. El
 | **GamaKay LK67** | RGB, teclas, macros, perfiles y copias. |
 | **Skyloong / Semitek GK61X Wired** | Envío de iluminación y selección de perfil. |
 | **Logitech G PRO X Superlight** | DPI, frecuencia, perfiles, botones y atajos. Linux con `ratbagd`. |
+| **HyperX Cloud Flight S** | Estado, batería, volumen, balance, ecualizador software y perfiles en Linux con PipeWire. Soporte experimental y validación física parcial. |
 
 **ZeroKey está en desarrollo.** En el GK61X todavía no se implementan remapeo, macros ni copias; los valores mostrados de iluminación y perfil no se leen del teclado. La respuesta y persistencia de los ajustes pueden variar con el firmware.
 

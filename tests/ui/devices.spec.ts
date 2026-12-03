@@ -45,7 +45,7 @@ test('offline keyboard and mouse workspaces never issue device commands',async({
   await page.locator('aside nav').getByRole('button',{name:'Buttons',exact:true}).click();
   await expect(page.locator('.mouse-button-list button').first()).toBeDisabled();
   const calls=await page.evaluate(()=>(window as any).zerokeyTest.calls.map((c:any)=>c.cmd));
-  expect(calls.every((cmd:string)=>['list_devices','list_mice'].includes(cmd)||cmd.startsWith('plugin:'))).toBe(true);
+  expect(calls.every((cmd:string)=>['list_devices','list_mice','list_headsets'].includes(cmd)||cmd.startsWith('plugin:'))).toBe(true);
 });
 
 for(const environment of ['production','development']) {

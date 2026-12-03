@@ -1,5 +1,8 @@
 <script lang="ts">
 import {onMount} from 'svelte';
+import HeadsetWorkspace from './HeadsetWorkspace.svelte';
+import HeadsetImage from './HeadsetImage.svelte';
+import {type Headset,demoHeadset} from './headset';
 import MouseWorkspace from './MouseWorkspace.svelte';
 import MouseImage from './MouseImage.svelte';
 import {type MouseDevice,type MouseDiscovery,demoMouse,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
@@ -67,7 +70,8 @@ function screenSlotName(slot:number){return slot===0?t('Imagen'):t('GIF animado'
 let currentTime=$state(new Date());
 const localTime=$derived([currentTime.getHours(),currentTime.getMinutes()].map(value=>String(value).padStart(2,'0')).join(':'));
 
-let view=$state<'hub'|'workspace'|'mouse'>('hub');
+let view=$state<'hub'|'workspace'|'mouse'|'headset'>('hub');
+let headsets=$state<Headset[]>([]),selectedHeadset=$state<Headset|null>(null),headsetError=$state('');
 let mice=$state<MouseDevice[]>([]),mouseServiceError=$state(''),selectedMouse=$state<MouseDevice|null>(null);
 let mouseColor=$state(readMouseColor());
 $effect(()=>{try{localStorage.setItem(MOUSE_COLOR_KEY,mouseColor);}catch{}});
@@ -134,8 +138,8 @@ function matchesDevice(name:string,vendor:string,model:string){
  return normalize(`${name} ${vendor} ${model}`).includes(normalize(deviceSearch.trim()));
 }
 const deviceSections=$derived([
- {id:'connected',title:'Mis dispositivos',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id)),mice:mice.filter(mouse=>matchesDevice('PRO X SUPERLIGHT '+mouse.name,'Logitech',mouse.model_id))},
- ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id)),mice:mice.some(mouse=>mouse.model_id===demoMouse.model_id)||!matchesDevice('PRO X SUPERLIGHT','Logitech',demoMouse.model_id)?[]:[demoMouse]}]:[])
+ {id:'connected',title:'Mis dispositivos',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id)),headsets:headsets.filter(h=>matchesDevice(h.name,'HyperX','cloud-flight-s')),mice:mice.filter(mouse=>matchesDevice('PRO X SUPERLIGHT '+mouse.name,'Logitech',mouse.model_id))},
+ ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',headsets:[] as Headset[],keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id)),mice:mice.some(mouse=>mouse.model_id===demoMouse.model_id)||!matchesDevice('PRO X SUPERLIGHT','Logitech',demoMouse.model_id)?[]:[demoMouse]}]:[])
 ]);
 let demoActiveId='usb-gk61x-1';
 const demoScreenImages:Record<string,Record<number,SavedScreenImage>>={};
@@ -286,7 +290,8 @@ async function scanDevices(silent=false){
   if(busy&&!silent)return;
   try{
     if(desktop&&!urlPreview){
-      const results=await Promise.allSettled([invoke<ConnectedDevice[]>('list_devices'),invoke<MouseDiscovery>('list_mice')]);
+      const results=await Promise.allSettled([invoke<ConnectedDevice[]>('list_devices'),invoke<MouseDiscovery>('list_mice'),invoke<Headset[]>('list_headsets')]);
+      if(results[2].status==='fulfilled'){headsets=results[2].value;headsetError='';}else{headsets=[];headsetError=String(results[2].reason);}
       if(results[0].status==='fulfilled')devices=results[0].value;
       else if(!silent)error=t(String(results[0].reason));
       if(results[1].status==='fulfilled'){
@@ -297,6 +302,7 @@ async function scanDevices(silent=false){
     }else{
       devices=urlPreview?structuredClone(demoDevices):[];
       mice=urlPreview?[structuredClone(demoMouse)]:[];
+      headsets=urlPreview?[structuredClone(demoHeadset)]:[];
       mouseServiceError='';
     }
   }catch(e){
@@ -661,7 +667,7 @@ onMount(()=>{
 });
 </script>
 
-<svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):view==='mouse'?(selectedMouse?.name??'Superlight'):(settings?.model_name??t("Configurador"))}</title></svelte:head>
+<svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):view==='headset'?(selectedHeadset?.name??'HyperX'):view==='mouse'?(selectedMouse?.name??'Superlight'):(settings?.model_name??t("Configurador"))}</title></svelte:head>
 
 {#if view === 'hub'}
   <div class="hub-shell">
@@ -683,14 +689,15 @@ onMount(()=>{
     </header>
 
     <div class="hub-content">
+      {#if headsetError}<p role="alert">{headsetError}</p>{/if}
       {#if mouseServiceError}<div class="panel mouse-service-note" role="status"><strong>{t('Logitech mouse detected')}</strong><p>{t('Mouse configuration requires the local ratbagd service on Linux.')}</p><code>Fedora: sudo dnf install libratbag-ratbagd</code><code>Debian / Ubuntu: sudo apt install ratbagd</code><small>{mouseServiceError}</small></div>{/if}
 
       {#each deviceSections as deviceSection}
       {@const offline=deviceSection.id==='disconnected'}
       <section class="hub-device-section" data-device-section={deviceSection.id} aria-labelledby={'devices-'+deviceSection.id}>
-        {#if offline}<h2 id={'devices-'+deviceSection.id}>{t(deviceSection.title)}<span>{deviceSection.keyboards.length+deviceSection.mice.length}</span></h2>
-        {:else}<h1 id={'devices-'+deviceSection.id}>{t(deviceSection.title)}<span>{deviceSection.keyboards.length+deviceSection.mice.length}</span></h1>{/if}
-      {#if deviceSection.keyboards.length > 0||deviceSection.mice.length > 0}
+        {#if offline}<h2 id={'devices-'+deviceSection.id}>{t(deviceSection.title)}<span>{deviceSection.keyboards.length+deviceSection.mice.length+deviceSection.headsets.length}</span></h2>
+        {:else}<h1 id={'devices-'+deviceSection.id}>{t(deviceSection.title)}<span>{deviceSection.keyboards.length+deviceSection.mice.length+deviceSection.headsets.length}</span></h1>{/if}
+      {#if deviceSection.keyboards.length > 0||deviceSection.mice.length > 0||deviceSection.headsets.length > 0}
         <div class="hub-grid">
           {#each deviceSection.keyboards as dev}
             {@const spec = getModelSpec(dev.model_id)}
@@ -729,6 +736,12 @@ onMount(()=>{
               </div>
             </button>
           {/each}
+          {#each deviceSection.headsets as headset}
+            <button class="hub-card headset-hub-card" data-model="hyperx-cloud-flight-s" disabled={busy} onclick={()=>{selectedHeadset=headset;view='headset';}}>
+              <div class="mini-board-wrap"><HeadsetImage compact/></div>
+              <div class="hub-card-label"><span class="hub-name"><i class="online-dot"></i>{headset.name}</span><small>{t('Audífono')}</small></div>
+            </button>
+          {/each}
           {#each deviceSection.mice as mouseDevice}
             <button class="hub-card mouse-hub-card" class:offline-card={offline} data-model={mouseDevice.model_id} data-connected={!offline} disabled={busy} onclick={()=>openMouse(mouseDevice,offline)}>
               <div class="mini-board-wrap"><MouseImage compact color={mouseColor}/></div>
@@ -745,6 +758,8 @@ onMount(()=>{
       {/each}
     </div>
   </div>
+{:else if view==='headset'&&selectedHeadset}
+  <HeadsetWorkspace device={selectedHeadset} bind:locale onback={backToHub} preview={urlPreview||!desktop}/>
 {:else if view==='mouse'&&selectedMouse}
   <MouseWorkspace device={selectedMouse} bind:locale bind:color={mouseColor} onback={backToHub} preview={mouseReadOnly||urlPreview||!desktop} readOnly={mouseReadOnly}/>
 {:else}

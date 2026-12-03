@@ -48,3 +48,20 @@ Date / tester / related issue:
 ```
 
 Do not post serial numbers, passwords, private backup contents or personal paths. A function can be marked independently confirmed when a second tester repeats the report on identified hardware. Keep different firmware/connection/OS results separate.
+
+### HyperX Cloud Flight S — incorporación experimental
+
+- USB `0951:16ea`, interfaz HID 5, usage page `ff13`, usage `0001`.
+- Receptor detectado físicamente en Fedora; audio y micrófono registrados por PipeWire.
+- Consulta física con el nuevo monitor en Fedora: encendido `true`, batería `30%`, carga USB `false`. Tras añadir las respuestas anidadas `0x07`, otra consulta devolvió batería `29%`, micrófono sin silenciar, escucha y 7.1 apagados, y atenuación juego/chat `0/0 dB`.
+- La implementación actual mantiene un lector HID mientras la vista está activa, con consulta periódica y caducidad por campo. Los eventos de botones y la reconexión completa todavía necesitan validación física.
+- Pruebas automatizadas de decodificación parcial, datos caducados, apagado, errores, cierre de sesión, recuperación visual y cambio de idioma. La reconexión Linux usa la ubicación del puerto USB; no el número `hidraw` ni el número de serie genérico.
+- Audio del sistema: volumen y silencio de salida/micrófono implementados, selección física de endpoints comprobada y escrituras verificadas con simulaciones. No se cambiaron ajustes del audífono real durante la validación. Las escrituras propietarias y Windows siguen pendientes.
+- Balance izquierda/derecha, ecualizador software de seis bandas y perfiles locales implementados en Linux/PipeWire. Prueba de señal en salida nula: −6 dB a 1 kHz dio una relación RMS de 0,5012; balance al 50 % dio 0,2506 en el canal atenuado. Al desactivar se recuperó la señal original. Se comprobaron persistencia, limpieza tras cierre abrupto y conservación de la salida predeterminada y flujos ajenos. Falta evaluación auditiva en el audífono físico; no es ecualización del firmware.
+
+
+#### Control nativo 7.1 del Cloud Flight S
+
+Se implementó un controlador de diagnóstico con los tres reportes descritos por hyperx-cloud-flight-s-macos, lectura posterior, deshacer y restauración tras errores. En la unidad Fedora conectada (`0951:16ea`) los envíos Output y Feature **no produjeron un cambio confirmado del estado 7.1**. El estado original apagado se confirmó tras las pruebas; micrófono, escucha y mezcla permanecieron en sus valores anteriores en las lecturas disponibles. No se declara soporte de escritura 7.1 en esta unidad.
+
+El control se mantiene deshabilitado en ejecuciones normales y solo se habilita con `ZEROKEY_ALLOW_HEADSET_WRITE=1` para diagnóstico explícito. La vista previa lo simula para probar el flujo. Las pruebas simuladas verifican confirmación, deshacer y recuperación; no sustituyen el resultado físico anterior. Para resolverlo hacen falta capturas del software del fabricante con este receptor/revisión.

@@ -126,3 +126,40 @@ La batería se lee del sistema local (`/sys/class/power_supply/hidpp_battery_*`)
 ### Tamaño mínimo de la ventana
 
 El mínimo de contenido se define en `src-tauri/tauri.conf.json` y se aplica al iniciar la ventana. En Linux también se solicita ese mínimo al contenedor GTK del contenido, para que las decoraciones de Wayland no reduzcan el área útil. El módulo `window_sizing` incluye una comprobación nativa optativa en compilaciones de desarrollo: `ZEROKEY_CHECK_WINDOW_MINIMUM` indica una ruta JSON que todavía no exista. Al iniciar, intenta tres tamaños inferiores al mínimo, mide el contenido real de GTK, guarda el resultado privado y devuelve la ventana a su tamaño inicial. No envía órdenes a los dispositivos.
+
+
+### Controlador del Cloud Flight S
+
+`src-tauri/src/headset.rs` separa descubrimiento, protocolo, lecturas con marca temporal y servicio de monitorización. Los comandos `start_headset_monitor`, `headset_status` y `stop_headset_monitor` usan tokens de sesión: una vista anterior no puede cerrar una sesión nueva. Un trabajador posee el handle HID; escucha continuamente, consulta cada 30 segundos y vuelve a resolver el receptor tras errores. La interfaz recoge instantáneas cada segundo, sin volver a abrir el dispositivo. Tras 15 segundos sin consultas de la interfaz, el trabajador deja de escuchar; el siguiente acceso puede iniciar otra sesión.
+
+Las lecturas caducan individualmente a los 90 segundos. Un error de conexión borra el estado, y un apagado invalida batería y audio hasta nuevas respuestas. Los fallos de permisos, transporte y protocolo tienen códigos separados; los detalles técnicos no se usan como contrato de la interfaz.
+
+En Linux la identidad se deriva del padre USB de sysfs, estable dentro del mismo puerto. En otros sistemas se conserva la ruta HID del dispositivo; Windows no tiene todavía validación física. Solo se abre una coincidencia exacta del modelo, interfaz y usage del dispositivo seleccionado. Las consultas HID proceden de gohyper (MIT); no se incluyen comandos de configuración.
+
+`cargo run --manifest-path src-tauri/Cargo.toml --example headset_probe --no-default-features --locked` ejecuta una lectura de diagnóstico de tres segundos con el mismo monitor. Cierra antes la vista del headset de ZeroKey u otros lectores HID para no repartir los eventos entre procesos. Las pruebas de interfaz interceptan los comandos nativos y nunca consultan hardware real.
+
+### Audio del Cloud Flight S en Linux
+
+`src-tauri/src/headset_audio.rs` consulta el servicio PipeWire/PulseAudio con `pactl -f json`. Requiere `pactl` (`pulseaudio-utils` en Fedora y Debian/Ubuntu). La correspondencia exige VID/PID y el mismo puerto USB de sysfs que el receptor seleccionado; no utiliza el dispositivo predeterminado ni una coincidencia por nombre. Excluye las fuentes de monitor de salida. Las operaciones de escritura requieren generación `object.serial` e índice del nodo; los servicios sin esa generación se muestran en modo de solo lectura. Esto está validado para el servidor compatible con PulseAudio de PipeWire en Fedora; otros servidores y Windows no están validados.
+
+El contrato admite únicamente volumen absoluto entre 0 y 100 y silencio de un endpoint elegido de un inventario reciente. El proceso usa argumentos separados y un tiempo máximo por comando; no ejecuta scripts ni comandos proporcionados por la interfaz. Cada cambio se confirma releyendo el nodo de la misma generación. La interfaz consulta cambios externos cada tres segundos mientras está abierta la sección Dispositivo; los errores de escritura permanecen visibles aunque se vuelva a leer correctamente.
+
+`headset_audio_probe` es un ejemplo de inventario de solo lectura. Las pruebas de selección, generación, confirmación y controles de interfaz usan datos sintéticos. No se modificaron volumen, silencio ni salida predeterminada del sistema al validar esta entrega.
+
+La decodificación del reporte `0x07` que contiene un reporte `0x0a`, la atenuación juego/chat y el evento de apagado `0x03` se contrastaron con [hyperx-cloud-flight-s-macos](https://github.com/TERABAYTYCH/hyperx-cloud-flight-s-macos/blob/main/Sources/HeadsetMonitor.swift). Su licencia MIT se incluye en `third-party/hyperx-cloud-flight-s-macos-LICENSE.txt` y se empaqueta como recurso. Esta referencia describe escrituras de 7.1 y modos de botones. El 7.1 se implementó posteriormente como diagnóstico con recuperación, pero la unidad actual no confirma los cambios; permanece deshabilitado normalmente. Los modos de botones todavía necesitan implementación, recuperación y validación física independientes. No se encontró un protocolo de escritura de ecualización verificado para este modelo en las fuentes revisadas.
+
+
+### Diagnóstico de escritura 7.1 (no validado para la unidad actual)
+
+`headset_live_check` requiere `ZEROKEY_ALLOW_HEADSET_WRITE=1`, una sola unidad accesible y cerrar antes otros lectores del headset. Guarda una instantánea privada en un archivo nuevo del directorio temporal, solicita el modo opuesto y siempre intenta volver al original, incluso tras error. Compara también micrófono, escucha y mezcla. La prueba física actual falla al confirmar el cambio; la restauración al estado original apagado sí se comprobó. No habilitarlo como capacidad normal hasta resolver la diferencia de protocolo con capturas de NGENUITY.
+
+El monitor serializa las operaciones con su lector HID. La cola lleva generación de conexión y caducidad para no aplicar acciones pendientes a una reconexión. El servicio rechaza escrituras sin la variable de diagnóstico. El controlador exige conocer encendido y estado actual, espera el reinicio del DSP, comprueba una respuesta de audio nueva por el canal de entrada y conserva la posibilidad de recuperación si no consigue confirmar la restauración.
+
+
+### Procesamiento de sonido en PipeWire
+
+`headset_dsp.rs` administra un proceso `pw-cli` que posee un `libpipewire-module-filter-chain` estéreo: seis filtros peaking por canal y ganancias de balance/compensación. Requiere `pw-cli`, `pw-dump` y `pactl`. Los controles se confirman mediante `pw-dump`. La salida física se valida por identidad USB, índice y generación; cada reproducción movida conserva su índice y generación. No se modifica el dispositivo predeterminado. Un trabajador detecta nuevas reproducciones y desconexiones; al detenerse devuelve únicamente los flujos que todavía pertenecen a su salida virtual. El proceso propietario se cierra explícitamente y utiliza `PR_SET_PDEATHSIG` en Linux para retirar el filtro si ZeroKey termina abruptamente.
+
+Los perfiles se almacenan en `headset-audio-profiles.json` dentro del directorio de datos de la aplicación, con versión, límites y escritura atómica privada. Un archivo corrupto no se sobrescribe. El procesamiento no se reactiva automáticamente tras reiniciar.
+
+`npm run test:dsp` genera una señal estéreo y una salida nula con identidad USB sintética; nunca dirige audio al audífono real. Verifica la atenuación de 1 kHz a −6 dB, balance, restauración de señal, persistencia de perfiles y retirada del filtro tras SIGKILL. Comprueba también que el dispositivo predeterminado y las reproducciones ajenas no cambien. Requiere un servidor PipeWire activo, herramientas Pulse/PipeWire y Python 3. Las pruebas de interfaz cubren navegación independiente, perfiles, balance y activación con comandos nativos simulados.

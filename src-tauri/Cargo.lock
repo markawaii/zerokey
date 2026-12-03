@@ -4602,6 +4602,7 @@ dependencies = [
  "gtk",
  "hidapi",
  "image",
+ "libc",
  "serde",
  "serde_json",
  "sha2",

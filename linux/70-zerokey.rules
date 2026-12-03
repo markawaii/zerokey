@@ -2,3 +2,4 @@
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="4015", ENV{DEVPATH}=="*:1.2/*", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1ea7", ATTRS{idProduct}=="0907", ENV{DEVPATH}=="*:1.1/*", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0461", ATTRS{idProduct}=="4002", ENV{DEVPATH}=="*:1.0/*", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0951", ATTRS{idProduct}=="16ea", ENV{DEVPATH}=="*:1.5/*", MODE="0660", TAG+="uaccess"

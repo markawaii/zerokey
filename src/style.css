@@ -1510,7 +1510,7 @@ hr {
 }
 
 .hub-content {
-  max-width: 560px;
+  max-width: none;
   width: 100%;
   margin: auto;
   padding: 20px 24px 40px;
@@ -1528,21 +1528,22 @@ hr {
 }
 
 .hub-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 220px);
+  justify-content: start;
   gap: 14px;
   width: 100%;
 }
 
 .hub-card {
-  width: 220px;
+  width: 100%;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-bright);
   border-radius: 10px;
   padding: 12px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 128px 32px;
   gap: 10px;
   text-align: left;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
@@ -1557,6 +1558,9 @@ hr {
 }
 
 .mini-board-wrap {
+  height: 128px;
+  min-height: 0;
+  overflow: hidden;
   background: #0b0e14;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -1615,6 +1619,7 @@ hr {
 }
 
 .hub-name {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1633,6 +1638,7 @@ hr {
 }
 
 .hub-card-label small {
+  flex-shrink: 0;
   font-size: 10px;
   color: var(--muted);
 }
@@ -1871,7 +1877,7 @@ hr {
 .screen-destination-hint { display: block; margin-top: 6px; color: var(--muted); line-height: 1.4; }
 
 /* Superlight configuration uses the same surfaces and controls as keyboards. */
-.mouse-hub-card .mini-board-wrap { display: grid; place-items: center; min-height: 128px; }
+.mouse-hub-card .mini-board-wrap, .headset-hub-card .mini-board-wrap { display: grid; place-items: center; }
 .mouse-hub-card .hub-card-label { flex-wrap: wrap; }
 .mouse-service-note { max-width: 620px; margin-top: 18px; }
 .mouse-service-note p { margin: 8px 0; color: var(--muted); font-size: 12px; }
@@ -2015,3 +2021,5 @@ header .profiles button { height: 28px; }
  .header-tools .repo-link { width: 36px; justify-content: center; padding: 0; }
  .header-tools .repo-link span, .header-tools .repo-link .external-arrow { display: none; }
 }
+
+@media (max-width: 280px) { .hub-grid { grid-template-columns: minmax(0,1fr); } }

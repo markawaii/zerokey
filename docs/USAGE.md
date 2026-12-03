@@ -160,3 +160,28 @@ La vista **Foto / Esquema** permite seleccionar las mismas 81 teclas sobre la im
 ### Estado del Superlight
 
 La vista de rendimiento muestra el tipo de conexión, porcentaje de batería y estado de carga cuando Linux proporciona esos datos. Si no están disponibles se muestra «—», sin estimarlos. En la versión normal, si se desconecta el teclado o el ratón, ZeroKey vuelve a Mis dispositivos. Conéctalo de nuevo y selecciónalo para configurar sus ajustes. En desarrollo, la vista permanece abierta con los controles bloqueados; la reconexión automática del ratón exige una única coincidencia de modelo y número de serie, vuelve a leer los ajustes y descarta los cambios sin guardar.
+
+## HyperX Cloud Flight S (experimental)
+
+ZeroKey detecta el receptor USB `0951:16ea`. El menú separa **Dispositivo** (batería, conexión, volumen, micrófono y estados), **Ajustes de sonido** (balance, ecualizador y perfiles) y **Detalles del estado** (compatibilidad y diagnóstico). El selector de idioma y el acceso al repositorio son los mismos del resto de la aplicación.
+
+Mientras esta vista está abierta, un lector HID continuo escucha los eventos y consulta el estado cada 30 segundos. La interfaz recoge los resultados automáticamente cada segundo. Cada campo caduca a los 90 segundos sin datos nuevos; sus horas de recepción se consultan en **Detalles del estado**. Un evento parcial conserva los demás campos hasta que caduquen. El apagado o la pérdida del receptor limpia los datos anteriores. «Sin datos» no significa «Inactivo»; algunos estados solo llegan al accionar un botón físico.
+
+Se distinguen receptor conectado, audífono encendido/apagado, falta de respuesta, desconexión y fallo de acceso. En Linux, reconectar en el mismo puerto USB permite recuperar el receptor aunque cambie su número `hidraw`. Cambiarlo de puerto requiere seleccionarlo de nuevo. No se usa el número de serie genérico para elegir entre unidades. El monitor se cierra al salir de la vista y tiene una caducidad de sesión por si se interrumpe la interfaz.
+
+En Linux, pulsa **Habilitar acceso USB** si se solicitan permisos; instala la regla de la interfaz HID 5 mediante el diálogo del sistema y verifica nuevamente el acceso. Si es necesario, reconecta el receptor. Los paquetes incluyen esta regla. Las consultas del headset no requieren ejecutar ZeroKey como root.
+
+En **Dispositivo** puedes ajustar volumen de salida, nivel del micrófono y silencio de cada uno en Linux con PipeWire y `pactl`. Los cambios se aplican al soltar el deslizador y se confirman mediante lectura del servicio. Los cambios hechos en Fedora se actualizan cada tres segundos. No se cambian los dispositivos predeterminados ni otros periféricos. El silencio del sistema se distingue del botón físico del audífono.
+
+Los estados de micrófono, escucha, 7.1 y atenuación juego/chat incluyen las respuestas anidadas del receptor. Su lectura se ha comprobado físicamente en Fedora. La mezcla se muestra como atenuación en dB, con juego primero y chat después; `0 dB` significa sin atenuación y «Silenciado» indica que el canal está apagado. Usa los botones físicos para modificar estas funciones. La ecualización se aplica por software; la asignación de botones y el control de escucha desde la aplicación siguen pendientes. El controlador de cambio 7.1 está en diagnóstico: esta unidad no confirmó el cambio durante las pruebas y conserva el estado original apagado. Por ello su interruptor permanece deshabilitado en ejecuciones normales, con la lectura de estado disponible.
+
+El protocolo procede de [gohyper](https://github.com/HahUK/gohyper), con licencia MIT conservada en `third-party/gohyper-LICENSE.txt`. Se han observado físicamente encendido, batería, carga USB, micrófono, escucha, 7.1 y balance juego/chat en Fedora. La actualización por botones, el ciclo completo de reconexión y Windows requieren validación física adicional. Las pruebas simuladas cubren datos parciales, caducidad, permisos y el ciclo de vida de la vista; no sustituyen esa validación.
+
+
+### Ajustes de sonido del HyperX
+
+En Linux con PipeWire, abre **Ajustes de sonido** y activa **Procesamiento de audio** para escuchar el balance izquierda/derecha y el ecualizador de seis bandas (60 Hz–16 kHz, ±12 dB). El balance atenúa un canal; es independiente de la mezcla juego/chat del audífono. Los ajustes se aplican al soltar el deslizador. La compensación automática reduce el nivel cuando se refuerzan bandas para evitar saturación.
+
+Puedes partir de **Plano**, **Graves** o **Voz**, guardar perfiles propios y restablecer el perfil plano. Los perfiles y el último ajuste se guardan localmente, pero el procesamiento debe activarse de nuevo después de reiniciar ZeroKey. Si aparecen varias salidas del receptor, elige una antes de activarlo.
+
+ZeroKey procesa las aplicaciones que reproducen en la salida HyperX seleccionada, incluidas las nuevas reproducciones. No cambia la salida predeterminada ni procesa el micrófono. Al desactivarlo o cerrar ZeroKey devuelve las reproducciones que movió a su salida original. El procesamiento requiere mantener ZeroKey abierto y no se guarda en el firmware del audífono. No incluye control software de la mezcla juego/chat ni del 7.1 nativo.

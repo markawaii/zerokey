@@ -75,14 +75,9 @@ async fn grant_usb_access() -> Result<String, String> {
     blocking(move || {
         #[cfg(target_os = "linux")]
         {
-            let rules = concat!(
-                "# Only the vendor configuration interface, never keyboard input interfaces.\n",
-                "SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"3151\", ATTRS{idProduct}==\"4015\", ENV{DEVPATH}==\"*:1.2/*\", MODE=\"0660\", TAG+=\"uaccess\"\n",
-                "SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"1ea7\", ATTRS{idProduct}==\"0907\", ENV{DEVPATH}==\"*:1.1/*\", MODE=\"0660\", TAG+=\"uaccess\"\n",
-                "SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"0461\", ATTRS{idProduct}==\"4002\", ENV{DEVPATH}==\"*:1.0/*\", MODE=\"0660\", TAG+=\"uaccess\"\n"
-            );
+            let rules = include_str!("../../linux/70-zerokey.rules");
             let script = format!(
-                "printf '%s' '{}' > /etc/udev/rules.d/70-zerokey.rules && udevadm control --reload-rules && udevadm trigger --subsystem-match=hidraw",
+                "printf '%s' '{}' > /etc/udev/rules.d/70-zerokey.rules && udevadm control --reload-rules && udevadm trigger --subsystem-match=hidraw && udevadm settle",
                 rules
             );
             let status = std::process::Command::new("pkexec")
@@ -362,6 +357,47 @@ async fn upload_screen(app:tauri::AppHandle,state:tauri::State<'_,Shared>,bytes:
 }
 
 #[tauri::command]
+async fn headset_dsp(app:tauri::AppHandle,service:tauri::State<'_,Arc<zerokey::headset_dsp::Service>>,id:String)->Result<zerokey::headset_dsp::State,zerokey::headset_audio::AudioError>{
+    let root=app.path().app_data_dir().map_err(|e|zerokey::headset_audio::AudioError{code:"profiles",detail:e.to_string()})?;
+    let service=service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move||service.read(&root,&id)).await.map_err(|e|zerokey::headset_audio::AudioError{code:"dsp",detail:e.to_string()})?
+}
+#[tauri::command]
+async fn apply_headset_dsp(app:tauri::AppHandle,service:tauri::State<'_,Arc<zerokey::headset_dsp::Service>>,id:String,change:zerokey::headset_dsp::Change)->Result<zerokey::headset_dsp::State,zerokey::headset_audio::AudioError>{
+    let root=app.path().app_data_dir().map_err(|e|zerokey::headset_audio::AudioError{code:"profiles",detail:e.to_string()})?;
+    let service=service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move||service.change(&root,&id,change)).await.map_err(|e|zerokey::headset_audio::AudioError{code:"dsp",detail:e.to_string()})?
+}
+
+#[tauri::command]
+async fn headset_audio(id:String)->Result<zerokey::headset_audio::AudioState,String>{blocking(move||Ok(zerokey::headset_audio::read(&id))).await}
+#[tauri::command]
+async fn apply_headset_audio(id:String,change:zerokey::headset_audio::Change)->Result<zerokey::headset_audio::AudioState,zerokey::headset_audio::AudioError>{
+    tauri::async_runtime::spawn_blocking(move||zerokey::headset_audio::apply(&id,change)).await.map_err(|e|zerokey::headset_audio::AudioError{code:"service",detail:e.to_string()})?
+}
+
+#[tauri::command]
+async fn list_headsets()->Result<Vec<zerokey::headset::Headset>,String>{blocking(zerokey::headset::discover).await}
+#[tauri::command]
+async fn start_headset_monitor(service:tauri::State<'_,Arc<zerokey::headset::Service>>,id:String)->Result<u64,String>{
+    let service=service.inner().clone();blocking(move||service.start(id)).await
+}
+#[tauri::command]
+async fn headset_status(service:tauri::State<'_,Arc<zerokey::headset::Service>>,token:u64,refresh:bool)->Result<zerokey::headset::Snapshot,String>{
+    let service=service.inner().clone();blocking(move||service.snapshot(token,refresh)).await
+}
+#[tauri::command]
+async fn apply_headset_control(service:tauri::State<'_,Arc<zerokey::headset::Service>>,token:u64,change:zerokey::headset::HardwareChange)->Result<zerokey::headset::Snapshot,zerokey::headset::MonitorError>{
+    let service=service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move||service.apply(token,change)).await.map_err(|e|zerokey::headset::MonitorError{code:"session",detail:e.to_string()})?
+}
+
+#[tauri::command]
+async fn stop_headset_monitor(service:tauri::State<'_,Arc<zerokey::headset::Service>>,token:u64)->Result<(),String>{
+    let service=service.inner().clone();blocking(move||service.stop(token)).await
+}
+
+#[tauri::command]
 async fn list_mice()->Result<zerokey::mouse::MouseDiscovery,String>{blocking(||Ok(zerokey::mouse::discovery())).await}
 #[tauri::command]
 async fn mouse_status(device:zerokey::mouse::MouseIdentity)->Result<zerokey::mouse::MouseStatus,String>{
@@ -422,8 +458,10 @@ async fn open_repository() -> Result<(),String> {
 
 fn main() {
     tauri::Builder::default().manage(Arc::new(Mutex::new(Session::default())))
+        .manage(Arc::new(zerokey::headset::Service::default()))
+        .manage(Arc::new(zerokey::headset_dsp::Service::default()))
         .setup(|app|window_sizing::configure(app))
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(tauri::generate_handler![headset_dsp, apply_headset_dsp, apply_headset_control, headset_audio, apply_headset_audio, list_headsets, start_headset_monitor, stop_headset_monitor, headset_status,
             list_devices,
             list_mice,
             mouse_status,
@@ -451,5 +489,6 @@ fn main() {
             list_screen_images,
             read_screen_image
         ])
-        .run(tauri::generate_context!()).expect("No se pudo iniciar ZeroKey");
+        .build(tauri::generate_context!()).expect("No se pudo iniciar ZeroKey")
+        .run(|app,event|{if matches!(event,tauri::RunEvent::Exit){app.state::<Arc<zerokey::headset_dsp::Service>>().shutdown();}});
 }
