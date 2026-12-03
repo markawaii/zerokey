@@ -1,7 +1,6 @@
 <script lang="ts">
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
-import HeaderTools from './HeaderTools.svelte';
 import HeadsetImage from './HeadsetImage.svelte';
 import HeadsetAudio from './HeadsetAudio.svelte';
 import HeadsetDsp from './HeadsetDsp.svelte';
@@ -70,12 +69,12 @@ onMount(()=>{
   <div class="brand"><span class="brand-mark" aria-hidden="true">Z</span><strong>ZERO<span>KEY</span></strong></div>
   <button class="device-switch-btn" onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><strong>{t('Mis dispositivos')}</strong></button>
   <nav aria-label={t('Audífono')}>
-   {#each tabs as tab}<button class:active={section===tab.id} aria-current={section===tab.id?'page':undefined} onclick={()=>selectSection(tab.id)}><span class="nav-icon" aria-hidden="true">{tab.icon}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>{/each}
+   {#each tabs as tab}<button aria-label={t(tab.label)} title={t(tab.label)} class:active={section===tab.id} aria-current={section===tab.id?'page':undefined} onclick={()=>selectSection(tab.id)}><span class="nav-icon" aria-hidden="true">{tab.icon}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>{/each}
   </nav>
 
  </aside>
  <main>
-  <header><div class="header-left"><h1>{heading}</h1></div><div class="header-actions"><HeaderTools bind:locale onerror={message=>error=message}/></div></header>
+  <header><div class="header-left"><h1>{heading}</h1></div><div class="header-actions"></div></header>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable region needs keyboard focus for scrolling.) -->
   <div class="headset-content" bind:this={content} role="region" aria-label={t('Contenido del dispositivo')} tabindex="0">
   {#if preview}<div class="notice capability-note headset-notice" role="status">{t('Vista previa: datos de ejemplo.')}</div>{/if}
@@ -116,7 +115,7 @@ onMount(()=>{
 </div>
 <style>
 .headset-workspace{color:var(--text);height:100vh;height:100dvh;min-height:0;overflow:hidden}.headset-workspace>aside{height:100%;min-height:0;position:static;overflow-y:auto}.headset-workspace>main{min-height:0;max-width:none;margin:0;padding:0;gap:0;overflow:hidden}.headset-workspace>main>header{position:relative;top:auto;margin:0;padding:14px 24px;flex-shrink:0}.headset-content{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:12px 24px 20px;scroll-padding-top:12px}.headset-content:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}.headset-grid{align-items:start;display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.5fr);gap:20px}.headset-overview{position:sticky;top:12px;text-align:center;background:radial-gradient(ellipse at 50% 25%,#222733,var(--surface) 65%)}.headset-product{padding:12px 10px 0}.headset-overview h2{font-size:20px;margin-top:20px}.headset-connection{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;margin:16px 0;color:var(--muted)}.headset-battery{border-top:1px solid var(--border);padding-top:20px;display:grid;justify-items:center;gap:10px}.headset-battery span{font-size:12px;color:var(--muted)}.headset-battery strong{font-size:36px;font-weight:600;color:var(--cyan)}.headset-battery.low strong{color:#f3b65b}.headset-battery small{font-size:12px;color:var(--muted)}progress{appearance:none;width:140px;height:5px;border:0;border-radius:4px;background:var(--border);accent-color:var(--cyan)}progress::-webkit-progress-bar{background:var(--border);border-radius:4px}progress::-webkit-progress-value{background:var(--cyan);border-radius:4px}.headset-stack{display:grid;align-content:start;gap:20px}.headset-stack h2{font-size:16px}.headset-readings{margin-top:0}.headset-readings>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:18px 0}.headset-readings dt{font-size:13px;line-height:1.5}.headset-readings dd{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--text);line-height:1.5}.headset-readings>div:last-child{border-bottom:0;padding-bottom:0}.headset-details{max-width:960px;color:var(--muted);font-size:12px}.headset-details p{line-height:1.6;margin-top:12px}.headset-details dl>div{font-size:12px}.headset-details dd{font-size:12px}.headset-workspace .notice.headset-notice{position:static;box-shadow:none;margin-bottom:20px;flex-wrap:wrap;line-height:1.6}.headset-notice p{margin-top:6px;font-size:13px}.headset-notice details{width:100%;font-size:12px}.headset-notice details p{overflow-wrap:anywhere}.headset-notice summary{cursor:pointer}
-@media(max-width:1100px){.headset-grid{grid-template-columns:minmax(240px,.8fr) minmax(0,1fr);gap:16px}}@media(max-width:900px){.headset-overview{position:static;}.headset-grid{grid-template-columns:minmax(0,1fr)}.headset-product{max-width:260px;margin:auto}}
-@media(max-width:760px){.headset-workspace{grid-template-rows:auto minmax(0,1fr)}.headset-workspace>aside{height:auto;max-height:35dvh}.headset-workspace>main>header{padding:12px 14px}.headset-content{padding:12px 14px 16px}}
+@media(max-width:1100px){.headset-grid{grid-template-columns:minmax(240px,.8fr) minmax(0,1fr);gap:16px}}
+
 </style>
 

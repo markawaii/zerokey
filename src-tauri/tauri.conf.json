@@ -43,14 +43,20 @@
           "/usr/lib/udev/rules.d/70-zerokey.rules": "../linux/70-zerokey.rules"
         },
         "postInstallScript": "../linux/postinstall.sh",
-        "postRemoveScript": "../linux/postremove.sh"
+        "postRemoveScript": "../linux/postremove.sh",
+        "depends": [
+          "libayatana-appindicator3-1"
+        ]
       },
       "rpm": {
         "files": {
           "/usr/lib/udev/rules.d/70-zerokey.rules": "../linux/70-zerokey.rules"
         },
         "postInstallScript": "../linux/postinstall.sh",
-        "postRemoveScript": "../linux/postremove.sh"
+        "postRemoveScript": "../linux/postremove.sh",
+        "depends": [
+          "libappindicator-gtk3"
+        ]
       }
     },
     "icon": [

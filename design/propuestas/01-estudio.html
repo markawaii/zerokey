@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroKey · Propuesta 01 · Estudio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Propuesta 01 · Estudio
+   Herramienta clara y serena. Un solo acento (cobalto), mucho aire,
+   jerarquía por peso y tamaño, no por color. */
+:root{
+  --bg:#f5f4f1; --surface:#ffffff; --sunken:#efede9; --line:#e4e1db; --line-strong:#d4d0c8;
+  --ink:#1b1a18; --ink-2:#4a4741; --muted:#7a766e;
+  --accent:#2f45d8; --accent-soft:#e8ebfc; --ok:#1f8a4c; --warn:#b26a00;
+  --r-sm:6px; --r:10px; --r-lg:14px;
+  --sans:"Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono:"Geist Mono", ui-monospace, monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+
+.app{display:grid;grid-template-columns:240px 1fr 320px;grid-template-rows:1fr 36px;height:100vh;min-height:720px}
+
+/* ---------- Sidebar ---------- */
+.side{grid-row:1/3;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:28px;background:var(--bg)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:600;letter-spacing:-.01em}
+.brand-mark{width:26px;height:26px;border-radius:7px;background:var(--ink);display:grid;place-items:center}
+.brand-mark svg{width:14px;height:14px}
+.label{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:0 8px;margin-bottom:8px}
+.dev{display:flex;align-items:center;gap:10px;width:100%;padding:9px 8px;border-radius:var(--r);text-align:left;transition:background .15s var(--ease)}
+.dev:hover{background:var(--sunken)}
+.dev[aria-current]{background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(20,18,14,.04)}
+.dev-thumb{width:34px;height:24px;border-radius:5px;background:var(--sunken);display:grid;place-items:center;flex:none}
+.dev-thumb i{display:block;width:22px;height:10px;border-radius:2px;background:linear-gradient(90deg,#c9c3f2,#b7c6f7)}
+.dev-name{font-weight:500;font-size:13px;line-height:1.2}
+.dev-meta{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.dot.off{background:var(--line-strong)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;padding:8px;border-radius:var(--r-sm);color:var(--ink-2);font-weight:500;font-size:13px;transition:background .15s var(--ease),color .15s}
+.nav button:hover{background:var(--sunken);color:var(--ink)}
+.nav button[aria-current]{color:var(--ink);background:var(--sunken)}
+.nav button[aria-current] svg{color:var(--accent)}
+.nav button:disabled{opacity:.4;cursor:not-allowed}
+.nav svg{width:16px;height:16px;flex:none}
+.side-foot{margin-top:auto;padding:12px;border-radius:var(--r);background:var(--sunken);font-size:12px;color:var(--ink-2);line-height:1.45}
+.side-foot strong{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+
+/* ---------- Main ---------- */
+.main{display:flex;flex-direction:column;min-width:0;padding:22px 32px 24px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px}
+.crumb{font-size:12px;color:var(--muted);margin-bottom:4px}
+h1{margin:0;font-size:26px;font-weight:600;letter-spacing:-.025em}
+.seg{display:inline-flex;padding:3px;background:var(--sunken);border-radius:9px;gap:2px}
+.seg button{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--ink-2);transition:background .15s,color .15s}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(20,18,14,.08)}
+.profile{display:flex;align-items:center;gap:10px}
+.profile span{font-size:12px;color:var(--muted)}
+
+.stage{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0}
+.stage-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.stage-head b{color:var(--ink);font-weight:600}
+.stage-body{flex:1;display:grid;place-items:center;padding:28px;min-height:0;container-type:inline-size}
+
+/* Keyboard */
+.kb{--u:min(46px,calc((100cqw - 36px - 75px) / 16));--g:5px;padding:18px;border-radius:16px;background:#e9e7e2;box-shadow:inset 0 0 0 1px #dcd8d0, 0 18px 40px -24px rgba(30,25,15,.35);display:flex;flex-direction:column;gap:var(--g)}
+.row{display:flex;gap:var(--g)}
+.key{--w:1;width:calc(var(--w)*var(--u) + (var(--w) - 1)*var(--g));height:var(--u);border-radius:7px;background:#fdfcfa;box-shadow:0 1px 0 #cfcac0, 0 2px 0 #d9d5cc;position:relative;font-size:11px;font-weight:500;color:var(--ink-2);display:flex;align-items:flex-start;justify-content:flex-start;padding:6px 7px;transition:transform .12s var(--ease),box-shadow .12s}
+.key::after{content:"";position:absolute;left:7px;right:7px;bottom:5px;height:3px;border-radius:2px;background:var(--led)}
+.key:hover{transform:translateY(-1px)}
+.key:active{transform:translateY(1px);box-shadow:0 0 0 #cfcac0}
+.key.sel{box-shadow:0 0 0 2px var(--accent),0 2px 0 #d9d5cc}
+.key.knob{border-radius:50%;width:var(--u);background:radial-gradient(circle at 35% 30%,#fff,#e2ded6)}
+.key.knob::after{display:none}
+.key.gap{visibility:hidden}
+
+.legend{display:flex;gap:16px;align-items:center;font-size:12px;color:var(--muted);padding:12px 18px;border-top:1px solid var(--line)}
+.legend kbd{font-family:var(--mono);font-size:11px;padding:2px 6px;border-radius:4px;background:var(--sunken);color:var(--ink-2)}
+
+/* ---------- Inspector ---------- */
+.insp{border-left:1px solid var(--line);background:var(--surface);padding:22px 20px;display:flex;flex-direction:column;gap:26px;overflow:auto}
+.insp h2{margin:0 0 12px;font-size:13px;font-weight:600}
+.effects{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.effect{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;border-radius:var(--r);border:1px solid var(--line);font-size:13px;font-weight:500;text-align:left;transition:border-color .15s,background .15s}
+.effect:hover{border-color:var(--line-strong)}
+.effect[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.effect .sw{width:100%;height:6px;border-radius:3px}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.c{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:transform .15s var(--ease)}
+.c:hover{transform:scale(1.08)}
+.c[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.field{display:flex;flex-direction:column;gap:10px}
+.field-head{display:flex;justify-content:space-between;font-size:13px}
+.field-head output{color:var(--muted);font-size:12px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--p),var(--line) var(--p));outline-offset:6px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--surface);box-shadow:0 0 0 1px var(--line-strong),0 2px 4px rgba(0,0,0,.12);cursor:grab}
+.steps{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.actions{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
+.btn{height:38px;border-radius:var(--r);font-weight:500;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;transition:background .15s,transform .1s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-primary:hover{background:#000}
+.btn-ghost{background:var(--sunken);color:var(--ink-2)}
+.btn-ghost:hover{background:#e6e3dd;color:var(--ink)}
+.dirty{font-size:12px;color:var(--warn);display:flex;align-items:center;gap:6px}
+.dirty::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* ---------- Status ---------- */
+.status{grid-column:2/4;border-top:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 32px;font-size:12px;color:var(--muted);background:var(--bg)}
+.status span{display:flex;align-items:center;gap:6px}
+.status .r{margin-left:auto;font-family:var(--mono)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="brand-mark"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2"><path d="M3 4h10L3 12h10" stroke-linecap="round" stroke-linejoin="round"/></svg></span>ZeroKey</div>
+
+    <div>
+      <div class="label">Dispositivos</div>
+      <button class="dev" aria-current="true"><span class="dev-thumb"><i></i></span><span><div class="dev-name">Attack Shark X85 Pro</div><div class="dev-meta"><i class="dot"></i>USB · Perfil 1</div></span></button>
+      <button class="dev"><span class="dev-thumb"><i style="background:linear-gradient(90deg,#f0a07a,#7fb3c9)"></i></span><span><div class="dev-name">GamaKay LK67</div><div class="dev-meta"><i class="dot off"></i>Desconectado</div></span></button>
+      <button class="dev"><span class="dev-thumb"><i style="width:10px;height:16px;border-radius:5px;background:#3a3a3a"></i></span><span><div class="dev-name">PRO X Superlight</div><div class="dev-meta"><i class="dot"></i>ratbagd</div></span></button>
+    </div>
+
+    <div>
+      <div class="label">Configurar</div>
+      <nav class="nav">
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h2M11 9h2M15 9h2M7 13h10M8 16h8" stroke-linecap="round"/></svg>Teclas</button>
+        <button aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke-linecap="round"/></svg>Iluminación</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-7 4 14 3-7h4" stroke-linecap="round" stroke-linejoin="round"/></svg>Macros</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15l2.5-3 2 2.5 3.5-4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Pantalla</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke-linecap="round"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Dispositivo</button>
+      </nav>
+    </div>
+
+    <div class="side-foot"><strong>Todo ocurre en tu PC</strong>Sin cuentas ni telemetría. Los cambios se envían por USB.</div>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <div>
+        <div class="crumb">Attack Shark X85 Pro</div>
+        <h1>Iluminación</h1>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center">
+        <div class="seg" role="group" aria-label="Modo"><button aria-pressed="true">Efectos</button><button aria-pressed="false">Por tecla</button></div>
+        <div class="profile"><span>Perfil</span><div class="seg" role="group" aria-label="Perfil"><button aria-pressed="true">1</button><button aria-pressed="false">2</button><button aria-pressed="false">3</button></div></div>
+      </div>
+    </div>
+
+    <section class="stage" aria-label="Vista previa del teclado">
+      <div class="stage-head"><span>Efecto activo: <b>Onda circular</b></span><span>Vista previa aproximada</span></div>
+      <div class="stage-body"><div class="kb" id="kb"></div></div>
+      <div class="legend"><span><kbd>Clic</kbd> seleccionar tecla</span><span><kbd>Shift</kbd> + clic varias</span><span><kbd>Ctrl Z</kbd> deshacer</span></div>
+    </section>
+  </main>
+
+  <aside class="insp" aria-label="Ajustes del efecto">
+    <div>
+      <h2>Efecto</h2>
+      <div class="effects">
+        <button class="effect" aria-pressed="false"><span class="sw" style="background:#2f45d8"></span>Estático</button>
+        <button class="effect" aria-pressed="false"><span class="sw" style="background:linear-gradient(90deg,#e8ebfc,#2f45d8,#e8ebfc)"></span>Respiración</button>
+        <button class="effect" aria-pressed="false"><span class="sw" style="background:linear-gradient(90deg,#f28b82,#fbd38d,#81c995,#8ab4f8)"></span>Ola</button>
+        <button class="effect" aria-pressed="true"><span class="sw" style="background:radial-gradient(circle,#c58af9,#8ab4f8 50%,#81c995)"></span>Onda circular</button>
+        <button class="effect" aria-pressed="false"><span class="sw" style="background:repeating-linear-gradient(90deg,#d4d0c8 0 6px,#2f45d8 6px 10px)"></span>Al pulsar</button>
+        <button class="effect" aria-pressed="false"><span class="sw" style="background:linear-gradient(90deg,#c9c3f2,#fdfcfa,#b7c6f7)"></span>Personalizado</button>
+      </div>
+    </div>
+
+    <div>
+      <h2>Color</h2>
+      <div class="colors" role="group" aria-label="Color del efecto">
+        <button class="c" aria-pressed="true" aria-label="Arcoíris" style="background:conic-gradient(#f28b82,#fbd38d,#81c995,#8ab4f8,#c58af9,#f28b82)"></button>
+        <button class="c" aria-pressed="false" aria-label="Cobalto" style="background:#2f45d8"></button>
+        <button class="c" aria-pressed="false" aria-label="Lavanda" style="background:#b9a7f5"></button>
+        <button class="c" aria-pressed="false" aria-label="Menta" style="background:#7fd1b2"></button>
+        <button class="c" aria-pressed="false" aria-label="Ámbar" style="background:#f1b24a"></button>
+        <button class="c" aria-pressed="false" aria-label="Coral" style="background:#f2836b"></button>
+        <button class="c" aria-pressed="false" aria-label="Blanco" style="background:#fff"></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-head"><label for="b">Brillo</label><output id="bo">3 de 4</output></div>
+      <input id="b" type="range" min="0" max="4" value="3" style="--p:75%">
+      <div class="steps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div>
+    </div>
+    <div class="field">
+      <div class="field-head"><label for="s">Velocidad</label><output id="so">2 de 4</output></div>
+      <input id="s" type="range" min="0" max="4" value="2" style="--p:50%">
+      <div class="steps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div>
+    </div>
+
+    <div class="actions">
+      <span class="dirty">Cambios sin aplicar</span>
+      <button class="btn btn-primary">Aplicar al teclado</button>
+      <button class="btn btn-ghost">Restaurar iluminación inicial</button>
+    </div>
+  </aside>
+
+  <footer class="status">
+    <span><i class="dot"></i>Conectado por USB</span>
+    <span>Firmware 1.0.4</span>
+    <span>Copia local guardada hace 2 min</span>
+    <span class="r">3151:4015</span>
+  </footer>
+</div>
+
+<script>
+const k=s=>s.split(' ').map(x=>[x]);
+const ROWS=[
+ [['Esc'],...k('F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12'),['Del'],['',1,'knob']],
+ [...k('` 1 2 3 4 5 6 7 8 9 0 - ='),['⌫',2],['Home']],
+ [['Tab',1.5],...k('Q W E R T Y U I O P [ ]'),['\\',1.5],['PgUp']],
+ [['Caps',1.75],...k("A S D F G H J K L ; '"),['Enter',2.25],['PgDn']],
+ [['Shift',2.25],...k('Z X C V B N M , . /'),['Shift',1.75],['↑'],['End']],
+ [['Ctrl',1.25],['Win',1.25],['Alt',1.25],['',6.25],['Alt'],['Fn'],['Ctrl'],['←'],['↓'],['→']]
+];
+// Onda circular: tono según distancia al centro, en una gama suave.
+function led(x,y){const d=Math.hypot(x-8,(y-2.5)*1.6);return `hsl(${218+d*11} 78% ${56+d*2.6}%)`}
+const kb=document.getElementById('kb');
+ROWS.forEach((row,y)=>{const r=document.createElement('div');r.className='row';let x=0;
+ row.forEach(([l,w=1,t])=>{const b=document.createElement('button');b.className='key'+(t?' '+t:'');b.style.setProperty('--w',w);
+  b.style.setProperty('--led',led(x+w/2,y));b.textContent=l;b.setAttribute('aria-label',l||'Espacio');
+  b.onclick=e=>{if(!e.shiftKey)kb.querySelectorAll('.sel').forEach(n=>n!==b&&n.classList.remove('sel'));b.classList.toggle('sel')};
+  r.appendChild(b);x+=w});kb.appendChild(r)});
+document.querySelectorAll('[role=group]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n===b))}));
+document.querySelectorAll('.effects').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n===b))}));
+document.querySelectorAll('input[type=range]').forEach(i=>i.addEventListener('input',()=>{i.style.setProperty('--p',i.value/i.max*100+'%');document.getElementById(i.id+'o').textContent=i.value+' de '+i.max}));
+</script>
+</body>
+</html>

@@ -2,7 +2,6 @@
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import MouseImage from './MouseImage.svelte';
-import HeaderTools from './HeaderTools.svelte';
 import {translate,type Locale} from './i18n';
 import {type MouseDevice,type MouseColor,type MouseState,type MouseStatus,type MouseDiscovery,type MouseProfile,type MouseChange,type MouseMapping,demoMouseState,mouseButtonNames,mouseSpecialActions,mouseMediaKeys,mouseKeyOptions,mouseKeyName,mappingLabel,shortcutMapping,findReconnectedMouse,batteryLabel} from './mouse';
 let {device,locale=$bindable('en'),color=$bindable('black'),onback,preview=false,readOnly=false}:{device:MouseDevice;locale:Locale;color:MouseColor;onback:()=>void;preview?:boolean;readOnly?:boolean}=$props();
@@ -95,7 +94,7 @@ onMount(()=>{
     <button class="device-switch-btn" disabled={busy} onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><i class="online-dot" class:offline-dot={!connected}></i><strong>PRO X SUPERLIGHT</strong></button>
     <nav aria-label={t('Customization')}>
       {#each [{id:'performance',label:'Performance'},{id:'buttons',label:'Buttons'},{id:'device',label:'Device'}] as tab}
-        <button class:active={section===tab.id} disabled={busy} onclick={()=>{section=tab.id as typeof section;}}><span class="nav-icon" aria-hidden="true">{tab.id==='performance'?'◎':tab.id==='buttons'?'⌁':'⚙'}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>
+        <button aria-label={t(tab.label)} title={t(tab.label)} class:active={section===tab.id} disabled={busy} onclick={()=>{section=tab.id as typeof section;}}><span class="nav-icon" aria-hidden="true">{tab.id==='performance'?'◎':tab.id==='buttons'?'⌁':'⚙'}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>
       {/each}
     </nav>
   </aside>
@@ -103,7 +102,7 @@ onMount(()=>{
     <header>
       <div class="header-left"><h1>{t(section==='performance'?'Performance':section==='buttons'?'Buttons':'Device')}</h1></div>
       <div class="header-actions">
-        <HeaderTools bind:locale onerror={message=>{error=message;}}/>
+
       </div>
     </header>
     <div aria-live="polite">

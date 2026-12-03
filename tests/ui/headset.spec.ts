@@ -132,7 +132,7 @@ test('sound adjustments live in a separate section and save, restore and apply a
  await page.getByRole('button',{name:'Delete profile',exact:true}).click();await expect(page.getByRole('combobox',{name:'Profile',exact:true}).locator('option[value="custom-test"]')).toHaveCount(0);
 });
 
-for(const viewport of [{width:1060,height:600},{width:390,height:844}]){
+for(const viewport of [{width:1060,height:600},{width:1180,height:820}]){
  test(`headset sections keep the header visible at ${viewport.width}px`,async({healthyPage:page},testInfo)=>{
   await page.setViewportSize(viewport);await installHeadset(page);await page.goto('/');await page.locator('[data-model="hyperx-cloud-flight-s"]').click();
   await page.getByRole('combobox').selectOption('es');
@@ -144,9 +144,9 @@ for(const viewport of [{width:1060,height:600},{width:390,height:844}]){
   await expect(page.locator('header h1')).toHaveText('Detalles del estado');await expect(page.getByRole('slider')).toHaveCount(0);await expect(page.locator('.headset-details')).toContainText('0951:16ea');
   await page.locator('aside nav').getByRole('button',{name:'Ajustes de sonido',exact:true}).click();await expect(balance).toHaveValue('-100');
   await page.screenshot({path:testInfo.outputPath('ajustes-sonido.png')});
-  const before=await page.locator('header').boundingBox();
+  const before=await page.locator('main > header').boundingBox();
   await page.locator('.headset-content').evaluate(e=>e.scrollTop=e.scrollHeight);
-  const after=await page.locator('header').boundingBox();expect(after).toEqual(before);
+  const after=await page.locator('main > header').boundingBox();expect(after).toEqual(before);
   expect(await page.evaluate(()=>({y:window.scrollY,overflow:document.documentElement.scrollWidth>innerWidth}))).toEqual({y:0,overflow:false});
   expect(await page.locator('.headset-content').evaluate(e=>e.getBoundingClientRect().top)).toBeCloseTo(before!.y+before!.height,0);
   await page.locator('aside nav').getByRole('button',{name:'Dispositivo',exact:true}).click();

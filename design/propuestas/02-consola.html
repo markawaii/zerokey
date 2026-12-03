@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroKey · Propuesta 02 · Consola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Propuesta 02 · Consola
+   Instrumento de laboratorio. Oscuro grafito (no negro azulado), acento ámbar
+   de señal, lecturas en monoespaciada y un registro visible de lo que se envía por USB. */
+:root{
+  --bg:#0f1012; --panel:#151619; --raised:#1b1d21; --well:#0b0c0e;
+  --line:#25272c; --line-2:#33363d;
+  --text:#e9e7e2; --text-2:#b4b1aa; --muted:#7d7a74;
+  --amber:#ffb547; --amber-dim:rgba(255,181,71,.14); --green:#5fd38d; --red:#ff6b5e;
+  --sans:"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:13px;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:1px solid var(--amber);outline-offset:2px}
+.mono{font-family:var(--mono)}
+.cap{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+.app{display:grid;grid-template-columns:56px 1fr 300px;grid-template-rows:48px 1fr 132px;height:100vh;min-height:720px}
+
+/* ---------- Top bar: dispositivos como pestañas de instrumento ---------- */
+.bar{grid-column:1/4;display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{width:56px;display:grid;place-items:center;border-right:1px solid var(--line)}
+.logo b{font-family:var(--mono);font-weight:600;font-size:13px;color:var(--amber)}
+.tabs{display:flex}
+.tab{display:flex;align-items:center;gap:10px;padding:0 18px;border-right:1px solid var(--line);color:var(--text-2);position:relative;transition:background .15s,color .15s}
+.tab:hover{background:var(--raised);color:var(--text)}
+.tab[aria-current]{background:var(--bg);color:var(--text)}
+.tab[aria-current]::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--amber)}
+.led{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(95,211,141,.6)}
+.led.off{background:var(--line-2);box-shadow:none}
+.tab .id{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.bar-r{margin-left:auto;display:flex;align-items:center;gap:18px;padding:0 18px}
+.prof{display:flex;align-items:center;gap:8px}
+.prof button{width:30px;height:26px;border:1px solid var(--line-2);font-family:var(--mono);font-size:12px;color:var(--text-2);transition:all .15s}
+.prof button:hover{border-color:var(--muted);color:var(--text)}
+.prof button[aria-pressed=true]{border-color:var(--amber);color:var(--amber);background:var(--amber-dim)}
+.lang{font-family:var(--mono);font-size:11px;color:var(--text-2);border:1px solid var(--line-2);padding:5px 8px}
+
+/* ---------- Icon rail ---------- */
+.rail{grid-column:1;grid-row:2/4;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px}
+.rail button{width:40px;height:40px;display:grid;place-items:center;color:var(--muted);position:relative;transition:color .15s,background .15s}
+.rail button:hover{color:var(--text);background:var(--raised)}
+.rail button[aria-current]{color:var(--amber)}
+.rail button[aria-current]::before{content:"";position:absolute;left:-8px;top:10px;bottom:10px;width:2px;background:var(--amber)}
+.rail svg{width:18px;height:18px}
+.rail button .tip{position:absolute;left:48px;white-space:nowrap;background:var(--raised);border:1px solid var(--line-2);padding:4px 8px;font-size:12px;color:var(--text);opacity:0;pointer-events:none;transform:translateX(-4px);transition:all .15s var(--ease);z-index:2}
+.rail button:hover .tip,.rail button:focus-visible .tip{opacity:1;transform:none}
+
+/* ---------- Stage ---------- */
+.stage{grid-column:2;grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0}
+.stage-head{display:flex;align-items:center;gap:18px;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.seg{display:flex;border:1px solid var(--line-2)}
+.seg button{padding:5px 12px;font-size:12px;color:var(--text-2);transition:all .15s}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button[aria-pressed=true]{background:var(--text);color:var(--bg)}
+.stage-head .r{margin-left:auto;display:flex;gap:18px}
+.kv{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.kv b{font-family:var(--mono);font-weight:500;font-size:12px}
+.canvas{flex:1;display:grid;place-items:center;padding:24px;min-height:0;container-type:inline-size;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:24px 24px;background-position:-1px -1px;
+  -webkit-mask-image:radial-gradient(ellipse at center,#000 55%,rgba(0,0,0,.35));mask-image:radial-gradient(ellipse at center,#000 55%,rgba(0,0,0,.35))}
+.kb{--u:min(46px,calc((100cqw - 28px - 60px) / 16));--g:4px;padding:14px;background:#08090a;border:1px solid var(--line-2);display:flex;flex-direction:column;gap:var(--g);box-shadow:0 30px 60px -30px #000}
+.row{display:flex;gap:var(--g)}
+.key{--w:1;width:calc(var(--w)*var(--u) + (var(--w) - 1)*var(--g));height:var(--u);background:#1a1b1e;border:1px solid #26282d;border-radius:4px;font-family:var(--mono);font-size:11px;color:var(--c);text-shadow:0 0 10px var(--c);display:flex;align-items:center;justify-content:center;position:relative;transition:background .12s,border-color .12s}
+.key::before{content:"";position:absolute;inset:auto 0 -1px 0;height:2px;background:var(--c);opacity:.55;border-radius:0 0 4px 4px}
+.key:hover{background:#222428}
+.key.sel{border-color:var(--amber);background:#24201a}
+.key.knob{border-radius:50%;width:var(--u);background:conic-gradient(from 210deg,#2a2c31,#141518,#2a2c31);border-color:#33363d}
+.key.knob::before{display:none}
+.key.knob::after{content:"";width:2px;height:9px;background:var(--amber);position:absolute;top:6px;transform-origin:50% 16px;transform:rotate(40deg)}
+.hint{display:flex;gap:20px;padding:10px 24px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.hint kbd{font-family:var(--mono);font-size:11px;color:var(--text-2);border:1px solid var(--line-2);padding:1px 5px;margin-right:4px}
+
+/* ---------- Parámetros ---------- */
+.params{grid-column:3;grid-row:2/4;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.block{padding:18px 20px;border-bottom:1px solid var(--line)}
+.block .cap{display:block;margin-bottom:12px}
+.list button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:7px 10px;color:var(--text-2);border-left:2px solid transparent;transition:all .15s}
+.list button:hover{background:var(--raised);color:var(--text)}
+.list button[aria-pressed=true]{border-left-color:var(--amber);background:var(--amber-dim);color:var(--text)}
+.list .mono{font-size:11px;color:var(--muted)}
+.read{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.read .big{font-family:var(--mono);font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1}
+.read .big small{font-size:13px;color:var(--muted)}
+.ticks{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.ticks button{height:22px;background:var(--well);border:1px solid var(--line-2);transition:all .12s}
+.ticks button:hover{border-color:var(--muted)}
+.ticks button.on{background:var(--amber);border-color:var(--amber)}
+.sw{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.sw button{aspect-ratio:1;border:1px solid var(--line-2);transition:transform .12s var(--ease)}
+.sw button:hover{transform:translateY(-1px)}
+.sw button[aria-pressed=true]{outline:1px solid var(--text);outline-offset:2px}
+.hex{display:flex;align-items:center;gap:8px;margin-top:10px;font-family:var(--mono);font-size:12px;color:var(--text-2);background:var(--well);border:1px solid var(--line-2);padding:7px 10px}
+.hex i{width:12px;height:12px;background:conic-gradient(#ff6b5e,#ffb547,#5fd38d,#5cc8ff,#b18cff,#ff6b5e)}
+.apply{margin-top:auto;padding:16px 20px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
+.diff{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--amber)}
+.btn{height:38px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .15s}
+.btn-p{background:var(--amber);color:#1a1206}
+.btn-p:hover{background:#ffc366}
+.btn-p kbd{font-family:var(--mono);font-size:10.5px;background:rgba(0,0,0,.15);padding:1px 5px}
+.btn-s{border:1px solid var(--line-2);color:var(--text-2)}
+.btn-s:hover{color:var(--text);border-color:var(--muted)}
+
+/* ---------- Registro USB ---------- */
+.log{grid-column:2;grid-row:3;border-top:1px solid var(--line);background:var(--well);display:flex;flex-direction:column;min-width:0}
+.log-head{display:flex;align-items:center;gap:16px;padding:8px 24px;border-bottom:1px solid var(--line)}
+.log-head .r{margin-left:auto;display:flex;gap:16px}
+.log ol{list-style:none;margin:0;padding:8px 24px;font-family:var(--mono);font-size:11.5px;line-height:1.75;overflow:auto;color:var(--text-2)}
+.log li{display:grid;grid-template-columns:78px 22px 1fr auto;gap:8px}
+.log .t{color:var(--muted)}
+.log .ok{color:var(--green)}
+.log .pend{color:var(--amber)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="logo"><b>ZK</b></div>
+    <nav class="tabs" aria-label="Dispositivos">
+      <button class="tab" aria-current="true"><i class="led"></i>X85 Pro <span class="id">3151:4015</span></button>
+      <button class="tab"><i class="led off"></i>LK67 <span class="id">—</span></button>
+      <button class="tab"><i class="led"></i>Superlight <span class="id">046d:c094</span></button>
+      <button class="tab" aria-label="Añadir dispositivo" style="color:var(--muted)">+</button>
+    </nav>
+    <div class="bar-r">
+      <div class="prof" role="group" aria-label="Perfil"><span class="cap">Perfil</span><button aria-pressed="true">01</button><button aria-pressed="false">02</button><button aria-pressed="false">03</button></div>
+      <span class="lang">ES</span>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Secciones">
+    <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 9h2M11 9h2M15 9h2M7 13h10M8 16h8" stroke-linecap="square"/></svg><span class="tip">Teclas</span></button>
+    <button aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span class="tip">Iluminación</span></button>
+    <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-7 4 14 3-7h4" stroke-linejoin="round"/></svg><span class="tip">Macros</span></button>
+    <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 15l2.5-3 2 2.5 3.5-4.5" stroke-linejoin="round"/></svg><span class="tip">Pantalla</span></button>
+    <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="tip">Dispositivo</span></button>
+    <button style="margin-top:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span class="tip">Copias locales</span></button>
+  </nav>
+
+  <section class="stage" aria-label="Iluminación">
+    <div class="stage-head">
+      <h1>Iluminación</h1>
+      <div class="seg" role="group" aria-label="Modo"><button aria-pressed="true">Efectos</button><button aria-pressed="false">Por tecla</button></div>
+      <div class="r">
+        <div class="kv"><span class="cap">Efecto</span><b>ONDA_CIRCULAR</b></div>
+        <div class="kv"><span class="cap">Teclas</span><b>82 / 82</b></div>
+        <div class="kv"><span class="cap">Firmware</span><b>1.0.4</b></div>
+      </div>
+    </div>
+    <div class="canvas"><div class="kb" id="kb"></div></div>
+    <div class="hint"><span><kbd>Clic</kbd>seleccionar</span><span><kbd>Shift</kbd>selección múltiple</span><span><kbd>Ctrl</kbd><kbd>Z</kbd>deshacer</span><span><kbd>Ctrl</kbd><kbd>↵</kbd>aplicar</span></div>
+  </section>
+
+  <aside class="params" aria-label="Parámetros">
+    <div class="block">
+      <span class="cap">Efecto</span>
+      <div class="list" role="group" aria-label="Efecto">
+        <button aria-pressed="false">Estático <span class="mono">0x01</span></button>
+        <button aria-pressed="false">Respiración <span class="mono">0x02</span></button>
+        <button aria-pressed="false">Ola <span class="mono">0x03</span></button>
+        <button aria-pressed="true">Onda circular <span class="mono">0x07</span></button>
+        <button aria-pressed="false">Al pulsar <span class="mono">0x09</span></button>
+        <button aria-pressed="false">Personalizado <span class="mono">0x14</span></button>
+      </div>
+    </div>
+    <div class="block">
+      <div class="read"><span class="cap">Brillo</span><span class="big" id="bv">3<small>/4</small></span></div>
+      <div class="ticks" data-out="bv" role="group" aria-label="Brillo"><button class="on" aria-label="0"></button><button class="on" aria-label="1"></button><button class="on" aria-label="2"></button><button class="on" aria-label="3"></button><button aria-label="4"></button></div>
+    </div>
+    <div class="block">
+      <div class="read"><span class="cap">Velocidad</span><span class="big" id="sv">2<small>/4</small></span></div>
+      <div class="ticks" data-out="sv" role="group" aria-label="Velocidad"><button class="on" aria-label="0"></button><button class="on" aria-label="1"></button><button class="on" aria-label="2"></button><button aria-label="3"></button><button aria-label="4"></button></div>
+    </div>
+    <div class="block">
+      <span class="cap">Color</span>
+      <div class="sw" role="group" aria-label="Color">
+        <button aria-pressed="true" aria-label="Arcoíris" style="background:conic-gradient(#ff6b5e,#ffb547,#5fd38d,#5cc8ff,#b18cff,#ff6b5e)"></button>
+        <button aria-pressed="false" aria-label="Ámbar" style="background:#ffb547"></button>
+        <button aria-pressed="false" aria-label="Rojo" style="background:#ff6b5e"></button>
+        <button aria-pressed="false" aria-label="Verde" style="background:#5fd38d"></button>
+        <button aria-pressed="false" aria-label="Azul" style="background:#5cc8ff"></button>
+        <button aria-pressed="false" aria-label="Violeta" style="background:#b18cff"></button>
+        <button aria-pressed="false" aria-label="Blanco" style="background:#e9e7e2"></button>
+      </div>
+      <div class="hex"><i></i>RAINBOW <span style="margin-left:auto;color:var(--muted)">ciclo HSV</span></div>
+    </div>
+    <div class="apply">
+      <div class="diff"><span>● 3 cambios pendientes</span><span>no enviados</span></div>
+      <button class="btn btn-p">Aplicar al teclado <kbd>Ctrl ↵</kbd></button>
+      <button class="btn btn-s">Restaurar estado inicial</button>
+    </div>
+  </aside>
+
+  <section class="log" aria-label="Registro USB">
+    <div class="log-head"><span class="cap">Registro USB</span><span class="cap" style="color:var(--green)">● En línea</span><div class="r"><span class="cap">Sin red · Sin telemetría</span><span class="cap">Copia local 12:44</span></div></div>
+    <ol>
+      <li><span class="t">12:44:51.2</span><span class="ok">OK</span><span>read  profile=01  effect=0x07  bright=3  speed=2</span><span class="t">18 ms</span></li>
+      <li><span class="t">12:44:51.4</span><span class="ok">OK</span><span>backup  → ~/.local/share/zerokey/x85-pro/2026-12-03_1244.json</span><span class="t">4 ms</span></li>
+      <li><span class="t">12:45:07.9</span><span class="pend">··</span><span>pending  bright 3→3  speed 2→2  color RAINBOW</span><span class="t">—</span></li>
+    </ol>
+  </section>
+</div>
+
+<script>
+const k=s=>s.split(' ').map(x=>[x]);
+const ROWS=[
+ [['Esc'],...k('F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12'),['Del'],['',1,'knob']],
+ [...k('` 1 2 3 4 5 6 7 8 9 0 - ='),['⌫',2],['Home']],
+ [['Tab',1.5],...k('Q W E R T Y U I O P [ ]'),['\\',1.5],['PgUp']],
+ [['Caps',1.75],...k("A S D F G H J K L ; '"),['Enter',2.25],['PgDn']],
+ [['Shift',2.25],...k('Z X C V B N M , . /'),['Shift',1.75],['↑'],['End']],
+ [['Ctrl',1.25],['Win',1.25],['Alt',1.25],['',6.25],['Alt'],['Fn'],['Ctrl'],['←'],['↓'],['→']]
+];
+// Onda circular en arcoíris: las leyendas "encendidas" muestran el color real de cada LED.
+function led(x,y){const d=Math.hypot(x-8,(y-2.5)*1.6);return `hsl(${(30+d*34)%360} 95% 66%)`}
+const kb=document.getElementById('kb');
+ROWS.forEach((row,y)=>{const r=document.createElement('div');r.className='row';let x=0;
+ row.forEach(([l,w=1,t])=>{const b=document.createElement('button');b.className='key'+(t?' '+t:'');b.style.setProperty('--w',w);
+  b.style.setProperty('--c',led(x+w/2,y));b.textContent=l;b.setAttribute('aria-label',l||'Espacio');
+  b.onclick=e=>{if(!e.shiftKey)kb.querySelectorAll('.sel').forEach(n=>n!==b&&n.classList.remove('sel'));b.classList.toggle('sel')};
+  r.appendChild(b);x+=w});kb.appendChild(r)});
+document.querySelectorAll('[role=group]:not(.ticks)').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n===b))}));
+document.querySelectorAll('.ticks').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const bs=[...g.children],i=bs.indexOf(b);bs.forEach((n,j)=>n.classList.toggle('on',j<=i));document.getElementById(g.dataset.out).innerHTML=i+'<small>/4</small>'}));
+</script>
+</body>
+</html>

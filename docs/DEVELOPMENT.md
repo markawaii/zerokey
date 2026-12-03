@@ -163,3 +163,21 @@ El monitor serializa las operaciones con su lector HID. La cola lleva generació
 Los perfiles se almacenan en `headset-audio-profiles.json` dentro del directorio de datos de la aplicación, con versión, límites y escritura atómica privada. Un archivo corrupto no se sobrescribe. El procesamiento no se reactiva automáticamente tras reiniciar.
 
 `npm run test:dsp` genera una señal estéreo y una salida nula con identidad USB sintética; nunca dirige audio al audífono real. Verifica la atenuación de 1 kHz a −6 dB, balance, restauración de señal, persistencia de perfiles y retirada del filtro tras SIGKILL. Comprueba también que el dispositivo predeterminado y las reproducciones ajenas no cambien. Requiere un servidor PipeWire activo, herramientas Pulse/PipeWire y Python 3. Las pruebas de interfaz cubren navegación independiente, perfiles, balance y activación con comandos nativos simulados.
+
+
+### Bandeja, primer inicio e inicio automático
+
+`desktop_preferences.rs` gestiona los comandos `read_desktop_preferences` y `save_desktop_preferences`, el icono de bandeja y el cierre de la ventana. `preferences.rs` conserva la elección del primer inicio y el cierre a bandeja mediante un reemplazo atómico privado. El inicio automático se consulta al sistema; no se habilita durante el arranque de ZeroKey. Si falla el guardado, se intenta revertir el cambio del inicio automático y la visibilidad del icono. El menú Salir usa `AppHandle::exit` y conserva la limpieza del DSP en `RunEvent::Exit`.
+
+En Linux, `autostart.rs` escribe únicamente la entrada XDG de ZeroKey dentro del directorio de configuración del usuario y respeta `Hidden=true` y la desactivación desde GNOME. La ruta del ejecutable se escapa como un argumento de Desktop Entry, incluidos espacios y porcentajes. Windows usa `tauri-plugin-autostart` desde Rust. Los comandos del plugin no se exponen al frontend. `tauri-plugin-single-instance` muestra la ventana existente cuando se intenta abrir una segunda instancia.
+
+Referencias: [bandeja de Tauri](https://v2.tauri.app/learn/system-tray/), [inicio automático de Tauri](https://v2.tauri.app/plugin/autostart/), [XDG Autostart](https://specifications.freedesktop.org/autostart/latest/) y [argumentos Exec](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html).
+
+```bash
+# Requiere Linux, sesión gráfica, dbus-run-session y PyGObject para Python.
+npm run test:desktop
+```
+
+La prueba compila un ejecutable de desarrollo con los recursos web embebidos y usa un bus D-Bus privado, un anfitrión de bandeja simulado y directorios XDG temporales. Verifica las opciones desactivadas por defecto, registro y retirada de inicio automático, persistencia, cierre y restauración de la ventana nativa, reapertura desde una segunda instancia y reversión del inicio automático tras un error de guardado. El comprobador solo se incluye en compilaciones Linux de desarrollo y exige directorios temporales aislados. No modifica las preferencias reales de inicio de sesión ni comprueba el aspecto de la bandeja del escritorio real.
+
+Las pruebas de Playwright cubren el primer inicio, rechazo explícito, persistencia, configuración desde otro espacio de trabajo, opciones independientes, cancelación y errores de lectura/guardado. Antes de publicar, comprueba también el menú nativo en el escritorio de destino, un ciclo real de cierre/inicio de sesión y el comportamiento en Windows.

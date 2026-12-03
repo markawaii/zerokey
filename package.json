@@ -14,7 +14,8 @@
     "test:ui": "npm run build && npm run check:ui && playwright test",
     "test:dsp": "python3 tests/run_headset_dsp_integration.py",
     "test:mouse": "python3 tests/run_mouse_integration.py",
-    "check:ui": "tsc --project tsconfig.ui.json"
+    "check:ui": "tsc --project tsconfig.ui.json",
+    "test:desktop": "npm run build && python3 tests/run_desktop_integration.py"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

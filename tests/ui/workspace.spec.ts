@@ -1,18 +1,30 @@
 import {test,expect} from './fixture';
 
-for(const width of [1060,390]) {
+for(const width of [1060,1180,1440]) {
   test(`headers stay visible and content fits at ${width}px`,async({healthyPage:page},info)=>{
     await page.setViewportSize({width,height:600});
     await page.goto('/?preview=1');
     for(const model of ['logitech-superlight','x85-pro']) {
       await page.locator(`[data-model="${model}"]`).click();
       const header=page.locator('main > header');
-      await expect(header.locator('.repo-link')).toHaveAttribute('href','https://github.com/markawaii/zerokey');
+      if(model==='logitech-superlight') {
+        const frame=await page.locator('.superlight-photo').boundingBox();
+        const image=await page.locator('.superlight-photo svg').boundingBox();
+        expect(image!.y).toBeGreaterThanOrEqual(frame!.y);
+        expect(image!.y+image!.height).toBeLessThanOrEqual(frame!.y+frame!.height);
+        await expect(page.locator('.superlight-photo svg')).toHaveCSS('object-fit','contain');
+      }
+      await expect(page.locator('.console-bar .repo-link')).toHaveAttribute('href','https://github.com/markawaii/zerokey');
       await expect(header.locator('.status')).toHaveCount(0);
+      await expect(page.locator('.local-badge')).toHaveCount(0);
       await page.evaluate(()=>scrollTo(0,400));
-      await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
-      await expect.poll(()=>header.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(0);
+      await expect.poll(()=>header.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(48);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      if(model==='x85-pro') {
+        const canvas=await page.locator('.keyboard-card').boundingBox();
+        const inspector=await page.locator('.console-editor > .panel').boundingBox();
+        expect(inspector!.x).toBeGreaterThanOrEqual(canvas!.x+canvas!.width-1);
+      }
       await page.screenshot({path:info.outputPath(`${model}-${width}.png`),animations:'disabled'});
       await page.getByTitle(model==='x85-pro'?'Switch keyboard':'Switch device').click();
     }
@@ -41,4 +53,21 @@ test('RGB group selection addresses WASD only, in the 81-key photo layout',async
   await color.fill('#00ff00');
   await color.dispatchEvent('change');
   for(const code of codes) await expect(page.locator(`[data-code="${code}"]`)).toHaveCSS('--led','#00ff00');
+});
+
+test('console tabs switch devices and reveal the selected tab in the minimum desktop window',async({healthyPage:page})=>{
+  await page.setViewportSize({width:1060,height:600});
+  await page.goto('/?preview=1');
+  await page.locator('[data-model="x85-pro"]').click();
+  await expect(page.locator('.console-tabs .current')).toContainText('X85 Pro');
+  await expect.poll(()=>page.locator('.console-tabs .current').evaluate(el=>{
+    const tab=el.getBoundingClientRect(),rail=el.parentElement!.getBoundingClientRect();
+    return tab.right<=rail.right+1&&tab.left>=rail.left-1;
+  })).toBe(true);
+  await page.locator('.console-tabs').getByRole('button',{name:'PRO X Superlight',exact:true}).click();
+  await expect(page.locator('.mouse-workspace')).toBeVisible();
+  await page.locator('.console-tabs').getByRole('button',{name:'HyperX Cloud Flight S',exact:true}).click();
+  await expect(page.locator('.headset-workspace')).toBeVisible();
+  await page.locator('.console-logo').click();
+  await expect(page.locator('.hub-shell')).toBeVisible();
 });

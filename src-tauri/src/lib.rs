@@ -2,6 +2,9 @@ use hidapi::{HidApi, HidDevice};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::{Mutex, OnceLock}, thread, time::Duration};
 pub mod advanced;
+pub mod preferences;
+#[cfg(target_os = "linux")]
+pub mod autostart;
 pub mod mouse;
 pub mod headset;
 pub mod headset_audio;

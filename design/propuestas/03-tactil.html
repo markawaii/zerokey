@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroKey · Propuesta 03 · Táctil</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Propuesta 03 · Táctil
+   Hardware industrial cálido. Gris piedra, módulos oscuros, naranja de señal.
+   Los controles imitan objetos físicos: perillas, interruptores, cartuchos. */
+:root{
+  --bg:#e3e0d9; --plate:#ecebe6; --card:#f6f5f1; --dark:#1d1d1b; --dark-2:#2a2a27;
+  --line:#cfcbc2; --ink:#1d1d1b; --ink-2:#55524b; --muted:#8a867d;
+  --orange:#ff5b1f; --orange-d:#e04a12;
+  --sans:"Archivo", ui-sans-serif, system-ui, sans-serif;
+  --mono:"DM Mono", ui-monospace, monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.cap{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+
+.app{display:grid;grid-template-columns:200px 1fr;height:100vh;min-height:760px}
+
+/* ---------- Nav ---------- */
+.side{background:var(--dark);color:#e9e6df;padding:22px 16px;display:flex;flex-direction:column;gap:30px}
+.brand{font-weight:800;font-stretch:125%;font-size:17px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;background:var(--orange);border-radius:50%}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:grid;grid-template-columns:28px 1fr;align-items:baseline;text-align:left;padding:9px 8px;border-radius:6px;color:#a9a59c;font-weight:500;transition:background .15s,color .15s}
+.nav button span{font-family:var(--mono);font-size:11px;color:#6d6a63}
+.nav button:hover{color:#fff;background:var(--dark-2)}
+.nav button[aria-current]{color:#fff;background:var(--dark-2)}
+.nav button[aria-current] span{color:var(--orange)}
+.devs{display:flex;flex-direction:column;gap:6px}
+.devs .cap{color:#6d6a63;margin-bottom:4px}
+.d{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:6px;font-size:13px;color:#cfcbc2;border:1px solid #33332f;transition:border-color .15s}
+.d:hover{border-color:#55524b}
+.d[aria-current]{border-color:var(--orange);color:#fff}
+.d em{font-style:normal;font-family:var(--mono);font-size:10px;color:#6d6a63}
+.d[aria-current] em{color:var(--orange)}
+.side-foot{margin-top:auto;font-family:var(--mono);font-size:10.5px;color:#6d6a63;line-height:1.6}
+
+/* ---------- Main ---------- */
+.main{display:flex;flex-direction:column;padding:22px 28px 24px;gap:18px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.head h1{margin:6px 0 0;font-size:44px;line-height:.95;font-weight:800;font-stretch:112%;letter-spacing:-.035em}
+.head h1 small{font-weight:400;font-stretch:100%;color:var(--muted);font-size:20px;letter-spacing:-.01em;margin-left:10px}
+.status{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.status i{width:8px;height:8px;border-radius:50%;background:#2fa35a;box-shadow:0 0 0 3px rgba(47,163,90,.18)}
+
+/* Interruptor de perfil: un slider físico de 3 posiciones */
+.switch{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.sw3{position:relative;display:grid;grid-template-columns:repeat(3,44px);background:var(--dark);border-radius:8px;padding:4px;box-shadow:inset 0 2px 4px rgba(0,0,0,.4)}
+.sw3 button{height:32px;font-family:var(--mono);font-size:13px;color:#8a867d;position:relative;z-index:1;transition:color .2s}
+.sw3 button[aria-pressed=true]{color:var(--dark)}
+.sw3 .thumb{position:absolute;top:4px;left:4px;width:44px;height:32px;border-radius:5px;background:linear-gradient(#fbfaf7,#dedad2);box-shadow:0 1px 0 #fff inset,0 2px 4px rgba(0,0,0,.35);transition:transform .25s var(--ease)}
+
+/* Placa del teclado */
+.plate{flex:1;background:var(--plate);border-radius:18px;border:1px solid var(--line);display:flex;flex-direction:column;min-height:0;position:relative}
+.plate-head{display:flex;justify-content:space-between;align-items:center;padding:14px 20px}
+.tog{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px}
+.tog button{padding:5px 14px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink-2);transition:all .15s}
+.tog button[aria-pressed=true]{background:var(--ink);color:#fff}
+.plate-body{flex:1;display:grid;place-items:center;padding:6px 24px 22px;min-height:0;container-type:inline-size}
+.kb{--u:min(48px,calc((100cqw - 32px - 75px) / 16));--g:5px;padding:16px;border-radius:14px;background:#d5d1c8;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 0 #bdb8ad,0 24px 40px -28px rgba(40,30,10,.5);display:flex;flex-direction:column;gap:var(--g)}
+.row{display:flex;gap:var(--g)}
+.key{--w:1;width:calc(var(--w)*var(--u) + (var(--w) - 1)*var(--g));height:var(--u);border-radius:6px;background:var(--cap);box-shadow:inset 0 -4px 0 rgba(0,0,0,.08),0 1px 0 rgba(0,0,0,.18);font-size:11px;font-weight:600;color:rgba(29,29,27,.78);display:flex;align-items:flex-start;padding:6px 7px;transition:transform .12s var(--ease),box-shadow .12s}
+.key:hover{transform:translateY(-1px)}
+.key:active{transform:translateY(1px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.08)}
+.key.sel{box-shadow:inset 0 -4px 0 rgba(0,0,0,.08),0 0 0 2px var(--plate),0 0 0 4px var(--orange)}
+.key.knob{border-radius:50%;width:var(--u);background:radial-gradient(circle at 40% 35%,#3a3a36,#141413);box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.key.knob::after{content:"";width:3px;height:10px;border-radius:2px;background:var(--orange);margin:auto;transform:translateY(-8px)}
+
+/* ---------- Deck de control ---------- */
+.deck{display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:12px}
+.mod{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.mod-head{display:flex;justify-content:space-between;align-items:baseline}
+.mod-head b{font-weight:700;font-size:14px}
+.carts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cart{border:1px solid var(--line);border-radius:8px;padding:8px 9px 7px;text-align:left;font-size:12.5px;font-weight:600;display:flex;flex-direction:column;gap:6px;background:#fff;transition:border-color .15s,transform .12s var(--ease)}
+.cart:hover{border-color:var(--ink-2)}
+.cart:active{transform:scale(.98)}
+.cart i{height:5px;border-radius:3px}
+.cart[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.knobs{display:flex;justify-content:space-around;align-items:center;flex:1}
+.knob-ctl{display:flex;flex-direction:column;align-items:center;gap:6px;user-select:none}
+.dial{width:76px;height:76px;position:relative;cursor:ns-resize;border-radius:50%}
+.dial svg{position:absolute;inset:0}
+.dial .cap-k{position:absolute;inset:12px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fbfaf7,#d9d5cc);box-shadow:0 3px 6px rgba(0,0,0,.18),inset 0 1px 0 #fff;transition:transform .2s var(--ease)}
+.dial .cap-k::after{content:"";position:absolute;left:50%;top:6px;width:3px;height:12px;margin-left:-1.5px;border-radius:2px;background:var(--orange)}
+.knob-ctl output{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chip{aspect-ratio:1.4;border-radius:6px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.1);transition:transform .12s var(--ease)}
+.chip:hover{transform:translateY(-1px)}
+.chip[aria-pressed=true]{box-shadow:inset 0 -3px 0 rgba(0,0,0,.1),0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.go{width:150px;display:flex;flex-direction:column;justify-content:space-between;background:var(--dark);color:#fff;border-radius:14px;padding:14px}
+.go .cap{color:#8a867d}
+.go .pend{font-family:var(--mono);font-size:12px;color:var(--orange)}
+.big-btn{width:100%;aspect-ratio:1.5;border-radius:12px;background:var(--orange);color:#fff;font-weight:800;font-stretch:112%;font-size:17px;letter-spacing:-.01em;box-shadow:inset 0 -5px 0 var(--orange-d),0 4px 10px rgba(255,91,31,.35);transition:transform .1s,box-shadow .1s}
+.big-btn:hover{filter:brightness(1.05)}
+.big-btn:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 var(--orange-d),0 1px 3px rgba(255,91,31,.35)}
+.link{font-size:12px;color:#a9a59c;text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:#fff}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i></i>ZEROKEY</div>
+    <div class="devs">
+      <span class="cap">Dispositivos</span>
+      <button class="d" aria-current="true">X85 Pro <em>USB</em></button>
+      <button class="d">LK67 <em>OFF</em></button>
+      <button class="d">Superlight <em>USB</em></button>
+    </div>
+    <nav class="nav" aria-label="Secciones">
+      <button><span>01</span>Teclas</button>
+      <button aria-current="page"><span>02</span>Iluminación</button>
+      <button><span>03</span>Macros</button>
+      <button><span>04</span>Pantalla</button>
+      <button><span>05</span>Dispositivo</button>
+    </nav>
+    <div class="side-foot">LOCAL · SIN CUENTAS<br>SIN TELEMETRÍA<br>v0.2.0</div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div>
+        <span class="status"><i></i>Conectado · 3151:4015 · FW 1.0.4</span>
+        <h1>Iluminación<small>X85 Pro</small></h1>
+      </div>
+      <div class="switch">
+        <span class="cap">Perfil</span>
+        <div class="sw3" role="group" aria-label="Perfil" id="sw3"><span class="thumb"></span><button aria-pressed="true">1</button><button aria-pressed="false">2</button><button aria-pressed="false">3</button></div>
+      </div>
+    </div>
+
+    <section class="plate" aria-label="Vista previa del teclado">
+      <div class="plate-head">
+        <div class="tog" role="group" aria-label="Modo"><button aria-pressed="true">Efectos</button><button aria-pressed="false">Por tecla</button></div>
+        <span class="cap">Clic para elegir · Shift para sumar teclas</span>
+      </div>
+      <div class="plate-body"><div class="kb" id="kb"></div></div>
+    </section>
+
+    <section class="deck" aria-label="Controles">
+      <div class="mod">
+        <div class="mod-head"><b>Efecto</b><span class="cap">6 disponibles</span></div>
+        <div class="carts" role="group" aria-label="Efecto">
+          <button class="cart" aria-pressed="false"><i style="background:var(--orange)"></i>Estático</button>
+          <button class="cart" aria-pressed="false"><i style="background:linear-gradient(90deg,#fff,var(--orange),#fff)"></i>Respiración</button>
+          <button class="cart" aria-pressed="false"><i style="background:linear-gradient(90deg,#ff8a5c,#ffd166,#9ad1a8,#8fb8ff)"></i>Ola</button>
+          <button class="cart" aria-pressed="true"><i style="background:radial-gradient(circle,#ffd166,#ff8a5c 60%,#c46fd8)"></i>Onda circular</button>
+          <button class="cart" aria-pressed="false"><i style="background:repeating-linear-gradient(90deg,#cfcbc2 0 5px,var(--orange) 5px 9px)"></i>Al pulsar</button>
+          <button class="cart" aria-pressed="false"><i style="background:linear-gradient(90deg,#ffd9c7,#f2efe8,#d6e6ff)"></i>Personalizado</button>
+        </div>
+      </div>
+      <div class="mod">
+        <div class="mod-head"><b>Intensidad</b><span class="cap">Arrastra o usa ↑ ↓</span></div>
+        <div class="knobs">
+          <div class="knob-ctl"><div class="dial" tabindex="0" role="slider" aria-label="Brillo" aria-valuemin="0" aria-valuemax="4" aria-valuenow="3" data-v="3"></div><span class="cap">Brillo</span><output>3 / 4</output></div>
+          <div class="knob-ctl"><div class="dial" tabindex="0" role="slider" aria-label="Velocidad" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2" data-v="2"></div><span class="cap">Velocidad</span><output>2 / 4</output></div>
+        </div>
+      </div>
+      <div class="mod">
+        <div class="mod-head"><b>Color</b><span class="cap">Arcoíris</span></div>
+        <div class="chips" role="group" aria-label="Color">
+          <button class="chip" aria-pressed="true" aria-label="Arcoíris" style="background:linear-gradient(135deg,#ff8a5c,#ffd166,#9ad1a8,#8fb8ff,#c46fd8)"></button>
+          <button class="chip" aria-pressed="false" aria-label="Naranja" style="background:#ff5b1f"></button>
+          <button class="chip" aria-pressed="false" aria-label="Amarillo" style="background:#ffd166"></button>
+          <button class="chip" aria-pressed="false" aria-label="Verde" style="background:#9ad1a8"></button>
+          <button class="chip" aria-pressed="false" aria-label="Azul" style="background:#8fb8ff"></button>
+          <button class="chip" aria-pressed="false" aria-label="Lila" style="background:#c9b6f2"></button>
+          <button class="chip" aria-pressed="false" aria-label="Blanco" style="background:#fbfaf7"></button>
+          <button class="chip" aria-pressed="false" aria-label="Apagado" style="background:#2a2a27"></button>
+        </div>
+      </div>
+      <div class="go">
+        <div><span class="cap">Estado</span><div class="pend">● 3 sin aplicar</div></div>
+        <button class="big-btn">APLICAR</button>
+        <button class="link">Restaurar inicial</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const k=s=>s.split(' ').map(x=>[x]);
+const ROWS=[
+ [['Esc'],...k('F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12'),['Del'],['',1,'knob']],
+ [...k('` 1 2 3 4 5 6 7 8 9 0 - ='),['⌫',2],['Home']],
+ [['Tab',1.5],...k('Q W E R T Y U I O P [ ]'),['\\',1.5],['PgUp']],
+ [['Caps',1.75],...k("A S D F G H J K L ; '"),['Enter',2.25],['PgDn']],
+ [['Shift',2.25],...k('Z X C V B N M , . /'),['Shift',1.75],['↑'],['End']],
+ [['Ctrl',1.25],['Win',1.25],['Alt',1.25],['',6.25],['Alt'],['Fn'],['Ctrl'],['←'],['↓'],['→']]
+];
+// Onda circular cálida: el keycap entero se tiñe, como plástico translúcido iluminado.
+function cap(x,y){const d=Math.hypot(x-8,(y-2.5)*1.6);return `hsl(${(45-d*11+360)%360} 85% ${86-d*.8}%)`}
+const kb=document.getElementById('kb');
+ROWS.forEach((row,y)=>{const r=document.createElement('div');r.className='row';let x=0;
+ row.forEach(([l,w=1,t])=>{const b=document.createElement('button');b.className='key'+(t?' '+t:'');b.style.setProperty('--w',w);
+  b.style.setProperty('--cap',cap(x+w/2,y));b.textContent=l;b.setAttribute('aria-label',l||'Espacio');
+  b.onclick=e=>{if(!e.shiftKey)kb.querySelectorAll('.sel').forEach(n=>n!==b&&n.classList.remove('sel'));b.classList.toggle('sel')};
+  r.appendChild(b);x+=w});kb.appendChild(r)});
+document.querySelectorAll('[role=group]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n===b));
+  if(g.id==='sw3'){const i=[...g.querySelectorAll('button')].indexOf(b);g.querySelector('.thumb').style.transform=`translateX(${i*44}px)`}}));
+// Perillas: arrastre vertical, rueda o flechas. 5 pasos en un arco de 270°.
+document.querySelectorAll('.dial').forEach(d=>{
+  const ticks=[0,1,2,3,4].map(i=>{const a=(-135+i*67.5)*Math.PI/180;return `<line x1="${38+Math.sin(a)*33}" y1="${38-Math.cos(a)*33}" x2="${38+Math.sin(a)*37}" y2="${38-Math.cos(a)*37}" stroke="#8a867d" stroke-width="2" stroke-linecap="round"/>`}).join('');
+  d.innerHTML=`<svg viewBox="0 0 76 76">${ticks}</svg><span class="cap-k"></span>`;
+  const out=d.parentElement.querySelector('output'),capk=d.querySelector('.cap-k');
+  const set=v=>{v=Math.max(0,Math.min(4,v));d.dataset.v=v;d.setAttribute('aria-valuenow',v);capk.style.transform=`rotate(${-135+v*67.5}deg)`;out.textContent=v+' / 4';
+    d.querySelectorAll('line').forEach((l,i)=>l.setAttribute('stroke',i<=v?'#ff5b1f':'#bdb8ad'))};
+  set(+d.dataset.v);
+  let y0=null,v0=0;
+  d.addEventListener('pointerdown',e=>{y0=e.clientY;v0=+d.dataset.v;d.setPointerCapture(e.pointerId)});
+  d.addEventListener('pointermove',e=>{if(y0!==null)set(v0+Math.round((y0-e.clientY)/18))});
+  d.addEventListener('pointerup',()=>y0=null);
+  d.addEventListener('wheel',e=>{e.preventDefault();set(+d.dataset.v+(e.deltaY<0?1:-1))},{passive:false});
+  d.addEventListener('keydown',e=>{if(['ArrowUp','ArrowRight'].includes(e.key)){e.preventDefault();set(+d.dataset.v+1)}if(['ArrowDown','ArrowLeft'].includes(e.key)){e.preventDefault();set(+d.dataset.v-1)}});
+});
+</script>
+</body>
+</html>

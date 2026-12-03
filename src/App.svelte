@@ -1,5 +1,6 @@
 <script lang="ts">
-import {onMount} from 'svelte';
+import {onMount, tick} from 'svelte';
+import {version as appVersion} from '../package.json';
 import HeadsetWorkspace from './HeadsetWorkspace.svelte';
 import HeadsetImage from './HeadsetImage.svelte';
 import {type Headset,demoHeadset} from './headset';
@@ -133,13 +134,26 @@ const demoDevices:ConnectedDevice[]=[
   {id:'usb-x85-2',model_id:'x85-pro',name:'X85 Pro',vendor:'Attack Shark',usb_id:'3151:4015',device_id:1724,fn_slot:65,max_slot:91,has_screen:true,has_knob:true,access_ok:true}
 ].map(dev=>({...dev,capabilities:capabilitiesForModel(dev.model_id)}));
 let deviceSearch=$state('');
-function matchesDevice(name:string,vendor:string,model:string){
+let deviceTabs:HTMLElement;
+// Keep the selected device visible in the horizontally scrolling device tabs when resizing the desktop window.
+$effect(()=>{
+  const activeDevice=[view,settings?.device_uid,selectedMouse?.identity.path,selectedHeadset?.id];
+  void activeDevice;
+  void tick().then(()=>{
+    const active=deviceTabs?.querySelector<HTMLElement>('.current, .console-current');
+    if(!active)return;
+    const tab=active.getBoundingClientRect(), rail=deviceTabs.getBoundingClientRect();
+    if(tab.left<rail.left)deviceTabs.scrollLeft-=rail.left-tab.left;
+    else if(tab.right>rail.right)deviceTabs.scrollLeft+=tab.right-rail.right;
+  });
+});
+function matchesDevice(name:string,vendor:string,model:string,usb=''){
  const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- return normalize(`${name} ${vendor} ${model}`).includes(normalize(deviceSearch.trim()));
+ return normalize(`${name} ${vendor} ${model} ${usb}`).includes(normalize(deviceSearch.trim()));
 }
 const deviceSections=$derived([
- {id:'connected',title:'Mis dispositivos',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id)),headsets:headsets.filter(h=>matchesDevice(h.name,'HyperX','cloud-flight-s')),mice:mice.filter(mouse=>matchesDevice('PRO X SUPERLIGHT '+mouse.name,'Logitech',mouse.model_id))},
- ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',headsets:[] as Headset[],keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id)),mice:mice.some(mouse=>mouse.model_id===demoMouse.model_id)||!matchesDevice('PRO X SUPERLIGHT','Logitech',demoMouse.model_id)?[]:[demoMouse]}]:[])
+ {id:'connected',title:'Conectados ahora',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id,dev.usb_id)),headsets:headsets.filter(h=>matchesDevice(h.name,'HyperX','cloud-flight-s')),mice:mice.filter(mouse=>matchesDevice('PRO X SUPERLIGHT '+mouse.name,'Logitech',mouse.model_id))},
+ ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',headsets:[] as Headset[],keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id,example.usb_id)),mice:mice.some(mouse=>mouse.model_id===demoMouse.model_id)||!matchesDevice('PRO X SUPERLIGHT','Logitech',demoMouse.model_id)?[]:[demoMouse]}]:[])
 ]);
 let demoActiveId='usb-gk61x-1';
 const demoScreenImages:Record<string,Record<number,SavedScreenImage>>={};
@@ -669,24 +683,29 @@ onMount(()=>{
 
 <svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):view==='headset'?(selectedHeadset?.name??'HyperX'):view==='mouse'?(selectedMouse?.name??'Superlight'):(settings?.model_name??t("Configurador"))}</title></svelte:head>
 
+<header class="console-bar">
+  <button class="console-logo" onclick={backToHub} disabled={busy||recording} aria-label={t('Mis dispositivos')} title={'ZeroKey v'+appVersion}><span>ZK</span><small class="console-version">v{appVersion}</small></button>
+  <nav bind:this={deviceTabs} class="console-tabs" aria-label={t('Dispositivos')}>
+    <button class:current={view==='hub'} aria-current={view==='hub'?'page':undefined} onclick={backToHub} disabled={busy||recording}>⊞ HUB <small>{devices.length+mice.length+headsets.length}</small></button>
+    {#each devices as dev}
+      <button class:current={view==='workspace'&&settings?.device_uid===dev.id} disabled={busy||recording} onclick={()=>openDevice(dev)}><i class="online-dot"></i>{dev.name}<small>{dev.usb_id}</small></button>
+    {/each}
+    {#each mice as mouseDevice}
+      <button class:current={view==='mouse'&&selectedMouse?.identity.path===mouseDevice.identity.path} disabled={busy||recording} onclick={()=>openMouse(mouseDevice)}><i class="online-dot"></i>PRO X Superlight</button>
+    {/each}
+    {#each headsets as headset}
+      <button class:current={view==='headset'&&selectedHeadset?.id===headset.id} disabled={busy||recording} onclick={()=>{selectedHeadset=headset;view='headset';}}><i class="online-dot experimental-dot"></i>{headset.name}</button>
+    {/each}
+    {#if view==='workspace'&&settings&&!devices.some(d=>d.id===settings?.device_uid)}<span class="console-current"><i class="online-dot offline-dot"></i>{settings.model_name}<small>{t('Disconnected')}</small></span>{/if}
+    {#if view==='mouse'&&selectedMouse&&!mice.length}<span class="console-current">PRO X Superlight <small>{t('Disconnected')}</small></span>{/if}
+  </nav>
+  <div class="console-tools"><HeaderTools bind:locale onerror={message=>{error=message;}}/></div>
+</header>
+
 {#if view === 'hub'}
   <div class="hub-shell">
-    <header class="hub-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
-            <path d="M4 7h16M4 17h16M7 7l10 10" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <strong>ZERO<span>KEY</span></strong>
-      </div>
-
-      <label class="hub-search">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4" stroke-linecap="round"/></svg>
-        <input type="search" bind:value={deviceSearch} aria-label={t('Search devices')} placeholder={t('Search devices')} autocomplete="off"/>
-      </label>
-      <div class="hub-tools"><HeaderTools bind:locale onerror={message=>{error=message;}}/></div>
-    </header>
+    <div class="hub-stage-head"><h1>{t('Mis dispositivos')}</h1><span class="console-caption">{devices.length+mice.length+headsets.length} {t('conectados')}</span><span class="hub-mode">{urlPreview?t('Vista previa: datos de ejemplo.'):t('Configuración local de dispositivos')}</span></div>
+    <div class="hub-toolbar"><span class="console-caption">{t('Selecciona un dispositivo para configurar')}</span><label class="hub-search"><span aria-hidden="true">/</span><input type="search" bind:value={deviceSearch} aria-label={t('Search devices')} placeholder={t('Search devices')} autocomplete="off"/></label></div>
 
     <div class="hub-content">
       {#if headsetError}<p role="alert">{headsetError}</p>{/if}
@@ -702,6 +721,7 @@ onMount(()=>{
           {#each deviceSection.keyboards as dev}
             {@const spec = getModelSpec(dev.model_id)}
             <button class="hub-card" class:offline-card={offline} data-model={dev.model_id} data-connected={!offline} onclick={()=>openDevice(dev,offline)} disabled={busy}>
+              <div class="hub-card-top"><span><i class="online-dot" class:offline-dot={offline}></i>{offline?t('Disconnected'):'USB'}</span><span>{dev.usb_id}</span></div>
               {#if keyboardCovers[dev.model_id]}
                 <div class="mini-board-wrap keyboard-cover"><img src={keyboardCovers[dev.model_id]} alt={dev.name}/></div>
               {:else}
@@ -734,18 +754,21 @@ onMount(()=>{
                 </span>
                 <small>{offline?t('Disconnected'):spec.layout.length+' '+t("teclas")}</small>
               </div>
+              <div class="capability-chips"><span>RGB</span>{#if dev.capabilities.key_remapping}<span>{t('Teclas')}</span>{/if}{#if dev.capabilities.macros}<span>{t('Macros')}</span>{/if}{#if dev.has_screen}<span>TFT 128²</span>{/if}{#if !dev.capabilities.lighting_readback}<span class="dim">{t('Sin lectura')}</span>{/if}</div>
             </button>
           {/each}
           {#each deviceSection.headsets as headset}
             <button class="hub-card headset-hub-card" data-model="hyperx-cloud-flight-s" disabled={busy} onclick={()=>{selectedHeadset=headset;view='headset';}}>
+              <div class="hub-card-top"><span><i class="online-dot experimental-dot"></i>USB · EXP</span><span>0951:16ea</span></div>
               <div class="mini-board-wrap"><HeadsetImage compact/></div>
-              <div class="hub-card-label"><span class="hub-name"><i class="online-dot"></i>{headset.name}</span><small>{t('Audífono')}</small></div>
+              <div class="hub-card-label"><span class="hub-name"><i class="online-dot"></i>{headset.name}</span><small>{t('Audífono')}</small></div><div class="capability-chips"><span>{t('Batería')}</span><span>{t('Volumen')}</span><span>DSP</span></div>
             </button>
           {/each}
           {#each deviceSection.mice as mouseDevice}
             <button class="hub-card mouse-hub-card" class:offline-card={offline} data-model={mouseDevice.model_id} data-connected={!offline} disabled={busy} onclick={()=>openMouse(mouseDevice,offline)}>
+              <div class="hub-card-top"><span><i class="online-dot" class:offline-dot={offline}></i>{offline?t('Disconnected'):'RATBAGD · HID++'}</span><span>LOGITECH</span></div>
               <div class="mini-board-wrap"><MouseImage compact color={mouseColor}/></div>
-              <div class="hub-card-label"><span class="hub-name"><i class="online-dot" class:offline-dot={offline}></i>PRO X SUPERLIGHT</span><small>{offline?t('Disconnected'):t('Mouse')}</small></div>
+              <div class="hub-card-label"><span class="hub-name"><i class="online-dot" class:offline-dot={offline}></i>PRO X SUPERLIGHT</span><small>{offline?t('Disconnected'):t('Mouse')}</small></div><div class="capability-chips"><span>DPI</span><span>{t('Botones')}</span><span>{t('Batería')}</span></div>
             </button>
           {/each}
         </div>
@@ -759,9 +782,9 @@ onMount(()=>{
     </div>
   </div>
 {:else if view==='headset'&&selectedHeadset}
-  <HeadsetWorkspace device={selectedHeadset} bind:locale onback={backToHub} preview={urlPreview||!desktop}/>
+  {#key selectedHeadset.id}<HeadsetWorkspace device={selectedHeadset} bind:locale onback={backToHub} preview={urlPreview||!desktop}/>{/key}
 {:else if view==='mouse'&&selectedMouse}
-  <MouseWorkspace device={selectedMouse} bind:locale bind:color={mouseColor} onback={backToHub} preview={mouseReadOnly||urlPreview||!desktop} readOnly={mouseReadOnly}/>
+  {#key selectedMouse.identity.path}<MouseWorkspace device={selectedMouse} bind:locale bind:color={mouseColor} onback={backToHub} preview={mouseReadOnly||urlPreview||!desktop} readOnly={mouseReadOnly}/>{/key}
 {:else}
 <div class="shell">
   <aside>
@@ -782,7 +805,7 @@ onMount(()=>{
 
     <nav aria-label={t("Personalización")}>
       {#each tabs as tab}
-        <button class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?t("Esta función todavía no está implementada para este teclado"):t(tab.label??'')} onclick={()=>navigate(tab.id)}>
+        <button aria-label={t(tab.label)} aria-current={section===tab.id?'page':undefined} class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?t("Esta función todavía no está implementada para este teclado"):t(tab.label??'')} onclick={()=>navigate(tab.id)}>
           <span class="nav-icon" aria-hidden="true">
             {#if tab.id==='keys'}
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 8h2M11 8h2M15 8h2M7 12h2M11 12h6M7 16h10" stroke-linecap="round"/></svg>
@@ -839,7 +862,7 @@ onMount(()=>{
           {/each}
         </div>
 
-        <HeaderTools bind:locale onerror={message=>{error=message;}}/>
+
       </div>
     </header>
 
@@ -866,7 +889,7 @@ onMount(()=>{
       {/if}
     </div>
 
-    <fieldset class="device-settings" disabled={offlineMode} aria-label={t('Device settings')}>
+    <fieldset class="device-settings" class:console-editor={section==='lighting'||section==='keys'} disabled={offlineMode} aria-label={t('Device settings')}>
 
     {#if section==='lighting'||section==='keys'}
       <section

@@ -1,4 +1,5 @@
 <script lang="ts">
+import DesktopPreferences from './DesktopPreferences.svelte';
 import {invoke} from '@tauri-apps/api/core';
 import githubLogo from './assets/github.svg';
 import {translate,type Locale} from './i18n';
@@ -16,6 +17,7 @@ async function openRepository(event:MouseEvent){
     <select aria-label={t('Idioma de la aplicación')} bind:value={locale}><option value="en">English</option><option value="es">Español</option></select>
     <svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </label>
+  <DesktopPreferences {locale}/>
   <a class="repo-link" href="https://github.com/markawaii/zerokey" target="_blank" rel="noopener noreferrer" onclick={openRepository} title={t('Abrir el repositorio en GitHub')} aria-label={t('Abrir el repositorio en GitHub')}>
     <img src={githubLogo} alt="" width="16" height="16"/><span>GitHub</span>
     <svg class="external-arrow" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke-linecap="round" stroke-linejoin="round"/></svg>

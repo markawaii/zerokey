@@ -117,6 +117,21 @@ La grabación de macros se realiza en el área de grabación de la aplicación. 
 
 El selector de idioma está disponible en la vista principal y en la cabecera del configurador. ZeroKey utiliza inglés inicialmente y permite cambiar a español. La elección se conserva localmente para la siguiente apertura de la aplicación.
 
+## Configuración de la aplicación
+
+El botón de engranaje de la barra superior abre **Configuración de la aplicación**, disponible desde Mis dispositivos y desde los configuradores. En el primer inicio, ZeroKey pregunta qué comportamiento prefieres; ambas opciones están desactivadas inicialmente. **Continuar sin activar** guarda esa elección y evita repetir la pregunta en el siguiente inicio.
+
+- **Mantener en la bandeja al cerrar:** cerrar la ventana la oculta y deja ZeroKey funcionando. El menú del icono ofrece **Abrir ZeroKey / Open ZeroKey** y **Salir / Quit**. Salir termina la aplicación y ejecuta la limpieza del procesamiento de audio. Si esta opción está desactivada, cerrar la ventana cierra la aplicación normalmente.
+- **Iniciar con el sistema:** abre la ventana de ZeroKey al iniciar tu sesión de usuario. Es independiente de la bandeja y puede desactivarse desde la misma configuración. No aplica ajustes a los dispositivos ni activa el DSP automáticamente.
+
+Los cambios se aplican al pulsar **Guardar cambios**. Cancelar descarta lo que todavía no hayas guardado. Volver a abrir ZeroKey cuando ya está ejecutándose muestra la ventana existente en lugar de crear otra instancia.
+
+En Linux necesitas un escritorio con soporte de bandeja StatusNotifier/AppIndicator; en GNOME puede ser necesaria una extensión de AppIndicator. Los paquetes declaran la dependencia de la biblioteca de indicadores. Si no hay una bandeja disponible, ZeroKey no permite activar el cierre a bandeja; si desaparece durante la ejecución, cerrar la ventana vuelve al cierre normal para evitar dejarla inaccesible.
+
+Las preferencias se guardan en `preferences.json` dentro del directorio de configuración de ZeroKey (`${XDG_CONFIG_HOME:-~/.config}/io.zerokey.app/` en Linux). El inicio automático utiliza `${XDG_CONFIG_HOME:-~/.config}/autostart/io.zerokey.app.desktop` en Linux y el registro de inicio del usuario mediante el plugin de Tauri en Windows. No se requieren permisos de administrador. Utiliza la aplicación instalada en una ubicación estable antes de activar el inicio automático; mover o borrar el ejecutable puede invalidar el registro.
+
+En la vista previa del navegador, estos controles solo simulan las preferencias y no modifican el sistema operativo.
+
 ## Encuadrar imágenes y GIF
 
 En **Pantalla**, selecciona un PNG, JPG o GIF. Utiliza **Tamaño**, **Posición horizontal** y **Posición vertical** para ajustar el área visible antes de enviarla. **Restablecer encuadre** devuelve el tamaño al 100 % y centra la imagen.

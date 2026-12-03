@@ -1,39 +1,100 @@
-# ZeroKey
+<p align="center">
+  <img src="src-tauri/icons/icon.png" width="112" height="112" alt="Logo de ZeroKey: un teclado verde sobre fondo oscuro">
+</p>
 
-**Tus teclados y tu ratón, en un solo lugar. Sin cuentas ni telemetría.**
+<h1 align="center">ZeroKey</h1>
 
-Configura tus teclados mecánicos desde una aplicación de escritorio para **Linux y Windows**: iluminación RGB, asignación de teclas, macros y pantalla, según el modelo. También permite configurar el Logitech G PRO X Superlight en Linux y consultar el estado del HyperX Cloud Flight S de forma experimental.
+<p align="center"><strong>Tus teclados, tu ratón y tu audio, en un solo lugar.</strong></p>
+<p align="center">Una aplicación de escritorio para configurar periféricos compatibles desde tu PC, sin cuentas ni telemetría.</p>
 
-[Descargas](https://github.com/markawaii/zerokey/releases) · [Guía de uso](docs/USAGE.md) · [Reportar un problema](https://github.com/markawaii/zerokey/issues)
+<p align="center">
+  <a href="https://github.com/markawaii/zerokey/releases">Descargas</a> ·
+  <a href="docs/USAGE.md">Guía de uso</a> ·
+  <a href="#compatibilidad">Compatibilidad</a> ·
+  <a href="https://github.com/markawaii/zerokey/issues">Reportar un problema</a>
+</p>
+
+![Hub de ZeroKey con teclados, ratón y audífono en la interfaz de escritorio](docs/images/dispositivos.png)
+
+ZeroKey permite configurar teclados mecánicos en **Linux y Windows**: iluminación RGB, asignación de teclas, macros, perfiles y pantalla, según el modelo. En **Linux**, también integra el Logitech G PRO X Superlight mediante `ratbagd` y el HyperX Cloud Flight S mediante HID y PipeWire, con soporte experimental para este último.
+
+**Proyecto en desarrollo.** La compatibilidad describe funciones implementadas; las comprobaciones físicas disponibles se indican por separado. Compilar para un sistema operativo no garantiza que cada dispositivo haya sido probado en él.
 
 ## Qué puedes hacer
 
-- Personalizar efectos, brillo y colores por tecla.
-- Reasignar teclas, crear atajos y editar macros.
-- Cambiar entre tres perfiles y varios teclados conectados.
+- Ajustar efectos RGB, brillo y colores por tecla, con vista **Foto / Esquema** en el X85 Pro.
+- Reasignar teclas y capa Fn, crear atajos y editar macros en los teclados compatibles.
+- Cambiar de dispositivo y seleccionar perfiles desde una consola de escritorio.
+- Elegir si ZeroKey permanece en la bandeja al cerrar y si se abre al iniciar sesión, desde [Configuración](docs/USAGE.md#configuración-de-la-aplicación).
 - Personalizar la pantalla del X85 Pro con imágenes, GIF y reloj.
-- Guardar copias locales y deshacer cambios en los modelos compatibles.
+- Exportar configuración y deshacer cambios donde el controlador permite leer el estado original.
 - Configurar DPI, frecuencia de sondeo, perfiles y botones del Superlight en Linux.
+- Consultar el estado del Cloud Flight S y ajustar volumen, micrófono, balance y ecualizador software en Linux.
 
-Todo se procesa en tu PC. Los teclados requieren **conexión por cable USB**. El Superlight utiliza el servicio local `ratbagd` en Linux.
+La interfaz está disponible en **español e inglés**. La configuración y las copias se procesan localmente. Los teclados requieren **cable USB**; no se implementa su configuración por Bluetooth ni por receptor de 2,4 GHz.
 
-## Dispositivos compatibles
+## Capturas
 
-| Modelo | Funciones disponibles |
-| --- | --- |
-| **Attack Shark X85 Pro** | RGB, teclas, macros, perfiles, pantalla y copias. |
-| **GamaKay LK67** | RGB, teclas, macros, perfiles y copias. |
-| **Skyloong / Semitek GK61X Wired** | Envío de iluminación y selección de perfil. |
-| **Logitech G PRO X Superlight** | DPI, frecuencia, perfiles, botones y atajos. Linux con `ratbagd`. |
-| **HyperX Cloud Flight S** | Estado, batería, volumen, balance, ecualizador software y perfiles en Linux con PipeWire. Soporte experimental y validación física parcial. |
+Las capturas muestran la interfaz actual a **1440 × 940**, con **datos de demostración**. Las conexiones, porcentajes de batería y ajustes ilustran la aplicación; no acreditan pruebas con hardware real.
 
-**ZeroKey está en desarrollo.** En el GK61X todavía no se implementan remapeo, macros ni copias; los valores mostrados de iluminación y perfil no se leen del teclado. La respuesta y persistencia de los ajustes pueden variar con el firmware.
+<details>
+<summary><strong>Iluminación del X85 Pro: selección de teclas, colores y paletas</strong></summary>
 
-Para el ratón, consulta [Superlight en Linux](docs/USAGE.md#logitech-g-pro-x-superlight-en-linux). Consulta la [compatibilidad detallada](docs/USAGE.md#compatibilidad) para identificar tu dispositivo y revisar las limitaciones.
+![Editor RGB del X85 Pro con selección WASD y controles de color](docs/images/teclado-rgb.png)
+
+</details>
+
+<details>
+<summary><strong>Logitech Superlight: sensibilidad, perfiles y frecuencia de sondeo</strong></summary>
+
+![Panel del Superlight con niveles DPI, batería y selección de frecuencia de sondeo](docs/images/superlight.png)
+
+</details>
+
+<details>
+<summary><strong>HyperX Cloud Flight S: balance y ecualizador software</strong></summary>
+
+![Ajustes de sonido del Cloud Flight S con balance y ecualizador de seis bandas](docs/images/hyperx-sonido.png)
+
+</details>
+
+<details>
+<summary><strong>Configuración: cierre a bandeja e inicio con el sistema</strong></summary>
+
+![Preferencias de escritorio con opciones independientes de bandeja e inicio automático](docs/images/configuracion.png)
+
+</details>
+
+## Compatibilidad
+
+### Teclados · conexión USB
+
+| Modelo / USB `VID:PID` | Funciones implementadas | Validación física disponible |
+| --- | --- | --- |
+| **Attack Shark X85 Pro** · `3151:4015` | Efectos y colores RGB por tecla, remapeo y capa Fn, macros, tres perfiles, pantalla TFT, reloj, exportación y deshacer. | Conexión y prueba de colores RGB comprobadas en Linux. Resto de funciones y Windows pendientes de informes por firmware. |
+| **GamaKay LK67** · `0461:4002` | Efectos y colores RGB por tecla, remapeo y capa Fn, macros, tres perfiles, exportación y deshacer. | Sin informe físico independiente registrado. |
+| **Skyloong / Semitek GK61X Wired** · `1ea7:0907` | Envío de iluminación y selección de perfil, **sin lectura del estado real**. | Validación de la revisión y persistencia pendiente. Remapeo, macros, copias y restauración no implementados. |
+
+### Ratón y audífono · Linux
+
+| Modelo / conexión | Funciones implementadas | Estado y requisitos |
+| --- | --- | --- |
+| **Logitech G PRO X Superlight, primera generación** · USB `046d:c094` | DPI, frecuencia de sondeo, perfiles, botones y atajos, batería y deshacer local. | Requiere `ratbagd`. Lectura, batería y cambio de frecuencia 1000 → 500 → 1000 Hz comprobados físicamente. Resto pendiente de validación física. |
+| **Mismo Superlight** · receptor, modelo ratbag `usb:046d:4093:0` | Ruta de detección y configuración mediante `ratbagd`. | Implementada, **sin validación física del receptor**. No implica compatibilidad con Superlight 2 u otros modelos. |
+| **HyperX Cloud Flight S** · receptor USB `0951:16ea` | Lectura de estado y batería; volumen y silencio de salida/micrófono; balance, ecualizador software de seis bandas y perfiles locales. | **Experimental.** Lecturas HID comprobadas en Fedora; audio requiere PipeWire y `pactl`. Validación física parcial. |
+
+**Limitaciones importantes:**
+
+- Los identificadores y la revisión del hardware importan: un nombre comercial parecido no garantiza compatibilidad.
+- En el GK61X, los valores de iluminación y perfil son una referencia de la sesión; no se leen del teclado.
+- El ecualizador del HyperX funciona por software mientras ZeroKey está abierto; no modifica su firmware. El **cambio del 7.1 nativo permanece deshabilitado** en uso normal porque no se confirmó físicamente. La mezcla juego/chat y la escucha se modifican con los controles físicos.
+- La configuración del ratón y el audio del HyperX no están implementados en Windows. macOS no está verificado.
+
+Consulta la [guía de compatibilidad y uso](docs/USAGE.md#compatibilidad) y la [evidencia de pruebas por dispositivo](docs/COMPATIBILITY.md) para conocer el alcance y las comprobaciones pendientes.
 
 ## Instalación
 
-Busca el paquete para tu sistema en [GitHub Releases](https://github.com/markawaii/zerokey/releases):
+Busca los paquetes para tu sistema en [GitHub Releases](https://github.com/markawaii/zerokey/releases):
 
 | Sistema | Formato |
 | --- | --- |
@@ -41,21 +102,33 @@ Busca el paquete para tu sistema en [GitHub Releases](https://github.com/markawa
 | Linux · Debian, Ubuntu y similares | `.deb` |
 | Windows | `.msi` o `.exe` |
 
-En Linux, los paquetes incluyen las reglas de acceso USB. Después de instalar, vuelve a conectar el teclado. Si la aplicación lo solicita, pulsa **Habilitar acceso USB** y autoriza el cambio en el diálogo del sistema.
+En Linux, los paquetes incluyen las reglas de acceso USB. Después de instalar, vuelve a conectar el dispositivo. Si ZeroKey lo solicita, pulsa **Habilitar acceso USB** y autoriza el cambio en el diálogo del sistema.
 
-## Empieza a usarlo
+Para el Superlight necesitas `ratbagd`:
 
-1. Conecta el teclado por cable y activa el modo USB.
+```bash
+# Fedora
+sudo dnf install libratbag-ratbagd
+
+# Debian / Ubuntu
+sudo apt install ratbagd
+```
+
+Para el HyperX, consulta los requisitos y límites de [audio y DSP en Linux](docs/USAGE.md#hyperx-cloud-flight-s-experimental).
+
+## Primeros pasos
+
+1. Conecta un dispositivo compatible; para los teclados, activa el modo USB por cable.
 2. Abre ZeroKey y selecciónalo en **Mis dispositivos**.
-3. Elige un perfil y personaliza la iluminación, las teclas, las macros o la pantalla.
-4. Aplica los cambios y comprueba el resultado en el teclado.
+3. Elige la sección y el perfil que quieras editar, según las funciones de tu modelo.
+4. Aplica el cambio y comprueba el resultado en el dispositivo.
 
-Las funciones que aún no están implementadas para tu modelo aparecen deshabilitadas. Si desconectas el teclado seleccionado, ZeroKey no aplica cambios a otro automáticamente.
+Las funciones no implementadas aparecen deshabilitadas. Si desconectas el teclado o ratón seleccionado en la versión normal, ZeroKey vuelve a Mis dispositivos y no aplica cambios a otro automáticamente.
 
-## Ayuda
+## Ayuda y colaboración
 
-- **No aparece tu teclado o no puedes abrirlo:** revisa el modo USB y los [permisos de acceso](docs/USAGE.md#permisos-usb-en-linux).
-- **Quieres recuperar un cambio:** consulta [copias y recuperación](docs/USAGE.md#copias-de-seguridad-y-recuperación). Sin número de serie, solo se restauran cambios de la ejecución actual.
-- **Encontraste un error:** abre un [issue](https://github.com/markawaii/zerokey/issues) e indica modelo, sistema operativo y pasos para reproducirlo.
-
-Para compilar la aplicación, consulta la [guía de desarrollo](docs/DEVELOPMENT.md). Para colaborar o validar hardware, consulta [cómo contribuir](CONTRIBUTING.md) y la [evidencia de compatibilidad](docs/COMPATIBILITY.md). El [plan de evolución](docs/ROADMAP.md) recoge las prioridades de compatibilidad y colaboración con fabricantes.
+- **El dispositivo no aparece o no abre:** revisa el modo de conexión y los [permisos USB en Linux](docs/USAGE.md#permisos-usb-en-linux).
+- **Quieres recuperar un cambio:** consulta [copias y recuperación](docs/USAGE.md#copias-de-seguridad-y-recuperación). En teclados sin número de serie, la restauración se limita a la conexión y ejecución identificadas.
+- **Encontraste un error:** abre un [issue](https://github.com/markawaii/zerokey/issues) con modelo, sistema, versión de ZeroKey y pasos para reproducirlo.
+- **Quieres compilar:** consulta la [guía de desarrollo](docs/DEVELOPMENT.md).
+- **Quieres contribuir o probar hardware:** revisa [cómo contribuir](CONTRIBUTING.md), el [formato de informe físico](docs/COMPATIBILITY.md#physical-test-report) y el [plan de evolución](docs/ROADMAP.md).

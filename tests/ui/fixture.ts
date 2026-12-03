@@ -14,6 +14,7 @@ export async function installDevices(page: Page, connected = false) {
       invoke:async(cmd:string,args:unknown={})=>{
         mock.calls.push({cmd,args});
         if(cmd.startsWith('plugin:')) return 1;
+        if(cmd==='read_desktop_preferences') return {onboarding_completed:true,close_to_tray:false,autostart:false,warning:null};
         if(cmd==='list_headsets') return [];
         if(cmd==='list_devices') return mock.keyboardOnline ? [keyboard] : [];
         if(cmd==='list_mice') return {available:true,present:mock.mouseOnline,devices:mock.mouseOnline?[mouse.device]:[],error:null};

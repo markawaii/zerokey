@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{collections::HashMap, sync::{Arc, Mutex}, time::{SystemTime, UNIX_EPOCH}};
 mod window_sizing;
+mod desktop_preferences;
+#[cfg(all(debug_assertions, target_os = "linux"))]
+mod desktop_preferences_check;
 use tauri::Manager;
 use tauri::Emitter;
 use zerokey::{ConnectedDevice, Keyboard, Lighting, Settings};
@@ -457,11 +460,23 @@ async fn open_repository() -> Result<(),String> {
 }
 
 fn main() {
-    tauri::Builder::default().manage(Arc::new(Mutex::new(Session::default())))
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop_preferences::show_main(app)));
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(tauri_plugin_autostart::Builder::new().app_name("ZeroKey").build());
+    builder
+        .manage(Arc::new(Mutex::new(Session::default())))
         .manage(Arc::new(zerokey::headset::Service::default()))
         .manage(Arc::new(zerokey::headset_dsp::Service::default()))
-        .setup(|app|window_sizing::configure(app))
-        .invoke_handler(tauri::generate_handler![headset_dsp, apply_headset_dsp, apply_headset_control, headset_audio, apply_headset_audio, list_headsets, start_headset_monitor, stop_headset_monitor, headset_status,
+        .setup(|app| {
+            window_sizing::configure(app)?;
+            desktop_preferences::setup(app)?;
+            #[cfg(all(debug_assertions, target_os = "linux"))]
+            desktop_preferences_check::start(app);
+            Ok(())
+        })
+        .on_window_event(desktop_preferences::close_to_tray)
+        .invoke_handler(tauri::generate_handler![desktop_preferences::read_desktop_preferences, desktop_preferences::save_desktop_preferences, headset_dsp, apply_headset_dsp, apply_headset_control, headset_audio, apply_headset_audio, list_headsets, start_headset_monitor, stop_headset_monitor, headset_status,
             list_devices,
             list_mice,
             mouse_status,
