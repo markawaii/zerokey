@@ -29,6 +29,9 @@ fn private_bus_round_trip() -> Result<()> {
         hidraw.clone(),
         power,
     )?;
+    let model=std::env::var("ZEROKEY_MOCK_MODEL").unwrap_or_else(|_|"usb:046d:c094:0".into());
+    let _:()=client.conn.with_proxy("org.freedesktop.ratbag1", "/org/freedesktop/ratbag1", std::time::Duration::from_secs(2))
+        .method_call("org.zerokey.MockControl","SetModel",(model.clone(),)).map_err(err)?;
     let devices = client.devices()?;
     let device = devices.first().ok_or("No mock device")?;
     if device.name != "ZeroKey private-bus fixture" {
@@ -38,6 +41,9 @@ fn private_bus_round_trip() -> Result<()> {
         client.status(&device.identity)?.battery.unwrap().percentage,
         Some(37)
     );
+    assert_eq!(device.identity.model,model);
+    let (model_id,transport)=model_spec(&model).ok_or("Unsupported fixture")?;
+    assert_eq!(device.model_id,model_id);assert_eq!(device.transport,transport);
     let history = root.join("history");
     let baseline = client.read(&device.identity)?;
     for change in [

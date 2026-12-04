@@ -37,3 +37,12 @@ GK61 blue/pink edit instructions (built-in imagegen): remove only the white back
 The server responds with WebP despite the `.png` URL. `cloud-flight-s-source.webp` preserves that response; `cloud-flight-s.png` is its deterministic PNG conversion. `cloud-flight-s-cutout.png` is the transparent derivative used by the local hub and workspace. Product imagery and HyperX trademarks belong to their respective owners; this source does not establish an open redistribution license.
 
 Built-in imagegen edit prompt: remove only the white background (including inside the headband); preserve the black headset, HyperX logo, textures, microphone boom, perspective and proportions; preserve the full product with small margins; output genuine transparent PNG. No runtime requests to the image host.
+
+## Logitech G903 / G513
+
+Original transparent PNGs from Logitech G, loaded locally with no runtime requests:
+
+- `g903-black.png`: [official top view](https://resource.logitechg.com/content/dam/gaming/en/products/g903-hero/2025-update/g903-lightspeed-mouse-top-angle-gallery-1.png), 2500 × 2160. This G903 HERO photograph illustrates the shared G903 enclosure; it is not evidence of firmware compatibility. The SVG viewport frames the complete product without rewriting the PNG.
+- `g513-carbon.png`: [official G513 Carbon gallery, top view](https://resource.logitechg.com/content/dam/gaming/en/products/g513/g513-carbon-gallery-2.png), 1384 × 1038. The original includes a wrist rest and cable. The interactive photo viewport frames the keyboard body; `g513-photo-layout.json` contains visual-only hitboxes. RGB slot and HID addresses remain in `g513-layout.json`.
+
+Product photographs and trademarks belong to Logitech; no open redistribution license is asserted. These images do not indicate endorsement or physical hardware validation.

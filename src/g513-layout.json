@@ -1,0 +1,1042 @@
+[
+  {
+    "code": "Escape",
+    "label": "Esc",
+    "hid": 41,
+    "slot": 0,
+    "x": 20,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F1",
+    "label": "F1",
+    "hid": 58,
+    "slot": 1,
+    "x": 116,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F2",
+    "label": "F2",
+    "hid": 59,
+    "slot": 2,
+    "x": 164,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F3",
+    "label": "F3",
+    "hid": 60,
+    "slot": 3,
+    "x": 212,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F4",
+    "label": "F4",
+    "hid": 61,
+    "slot": 4,
+    "x": 260,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F5",
+    "label": "F5",
+    "hid": 62,
+    "slot": 5,
+    "x": 332,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F6",
+    "label": "F6",
+    "hid": 63,
+    "slot": 6,
+    "x": 380,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F7",
+    "label": "F7",
+    "hid": 64,
+    "slot": 7,
+    "x": 428,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F8",
+    "label": "F8",
+    "hid": 65,
+    "slot": 8,
+    "x": 476,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F9",
+    "label": "F9",
+    "hid": 66,
+    "slot": 9,
+    "x": 548,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F10",
+    "label": "F10",
+    "hid": 67,
+    "slot": 10,
+    "x": 596,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F11",
+    "label": "F11",
+    "hid": 68,
+    "slot": 11,
+    "x": 644,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "F12",
+    "label": "F12",
+    "hid": 69,
+    "slot": 12,
+    "x": 692,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "PrintScreen",
+    "label": "Prt",
+    "hid": 70,
+    "slot": 13,
+    "x": 764,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "ScrollLock",
+    "label": "Scr",
+    "hid": 71,
+    "slot": 14,
+    "x": 812,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Pause",
+    "label": "Pause",
+    "hid": 72,
+    "slot": 15,
+    "x": 860,
+    "y": 20,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Backquote",
+    "label": "`",
+    "hid": 53,
+    "slot": 16,
+    "x": 20,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit1",
+    "label": "1",
+    "hid": 30,
+    "slot": 17,
+    "x": 68,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit2",
+    "label": "2",
+    "hid": 31,
+    "slot": 18,
+    "x": 116,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit3",
+    "label": "3",
+    "hid": 32,
+    "slot": 19,
+    "x": 164,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit4",
+    "label": "4",
+    "hid": 33,
+    "slot": 20,
+    "x": 212,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit5",
+    "label": "5",
+    "hid": 34,
+    "slot": 21,
+    "x": 260,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit6",
+    "label": "6",
+    "hid": 35,
+    "slot": 22,
+    "x": 308,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit7",
+    "label": "7",
+    "hid": 36,
+    "slot": 23,
+    "x": 356,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit8",
+    "label": "8",
+    "hid": 37,
+    "slot": 24,
+    "x": 404,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit9",
+    "label": "9",
+    "hid": 38,
+    "slot": 25,
+    "x": 452,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Digit0",
+    "label": "0",
+    "hid": 39,
+    "slot": 26,
+    "x": 500,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Minus",
+    "label": "-",
+    "hid": 45,
+    "slot": 27,
+    "x": 548,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Equal",
+    "label": "=",
+    "hid": 46,
+    "slot": 28,
+    "x": 596,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Backspace",
+    "label": "\u232b",
+    "hid": 42,
+    "slot": 29,
+    "x": 644,
+    "y": 72,
+    "width": 94,
+    "height": 48
+  },
+  {
+    "code": "Tab",
+    "label": "Tab",
+    "hid": 43,
+    "slot": 30,
+    "x": 20,
+    "y": 124,
+    "width": 70,
+    "height": 48
+  },
+  {
+    "code": "KeyQ",
+    "label": "Q",
+    "hid": 20,
+    "slot": 31,
+    "x": 92,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyW",
+    "label": "W",
+    "hid": 26,
+    "slot": 32,
+    "x": 140,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyE",
+    "label": "E",
+    "hid": 8,
+    "slot": 33,
+    "x": 188,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyR",
+    "label": "R",
+    "hid": 21,
+    "slot": 34,
+    "x": 236,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyT",
+    "label": "T",
+    "hid": 23,
+    "slot": 35,
+    "x": 284,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyY",
+    "label": "Y",
+    "hid": 28,
+    "slot": 36,
+    "x": 332,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyU",
+    "label": "U",
+    "hid": 24,
+    "slot": 37,
+    "x": 380,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyI",
+    "label": "I",
+    "hid": 12,
+    "slot": 38,
+    "x": 428,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyO",
+    "label": "O",
+    "hid": 18,
+    "slot": 39,
+    "x": 476,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyP",
+    "label": "P",
+    "hid": 19,
+    "slot": 40,
+    "x": 524,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "BracketLeft",
+    "label": "[",
+    "hid": 47,
+    "slot": 41,
+    "x": 572,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "BracketRight",
+    "label": "]",
+    "hid": 48,
+    "slot": 42,
+    "x": 620,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Backslash",
+    "label": "\\",
+    "hid": 49,
+    "slot": 43,
+    "x": 668,
+    "y": 124,
+    "width": 70,
+    "height": 48
+  },
+  {
+    "code": "CapsLock",
+    "label": "Caps",
+    "hid": 57,
+    "slot": 44,
+    "x": 20,
+    "y": 176,
+    "width": 82,
+    "height": 48
+  },
+  {
+    "code": "KeyA",
+    "label": "A",
+    "hid": 4,
+    "slot": 45,
+    "x": 104,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyS",
+    "label": "S",
+    "hid": 22,
+    "slot": 46,
+    "x": 152,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyD",
+    "label": "D",
+    "hid": 7,
+    "slot": 47,
+    "x": 200,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyF",
+    "label": "F",
+    "hid": 9,
+    "slot": 48,
+    "x": 248,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyG",
+    "label": "G",
+    "hid": 10,
+    "slot": 49,
+    "x": 296,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyH",
+    "label": "H",
+    "hid": 11,
+    "slot": 50,
+    "x": 344,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyJ",
+    "label": "J",
+    "hid": 13,
+    "slot": 51,
+    "x": 392,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyK",
+    "label": "K",
+    "hid": 14,
+    "slot": 52,
+    "x": 440,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyL",
+    "label": "L",
+    "hid": 15,
+    "slot": 53,
+    "x": 488,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Semicolon",
+    "label": ";",
+    "hid": 51,
+    "slot": 54,
+    "x": 536,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Quote",
+    "label": "'",
+    "hid": 52,
+    "slot": 55,
+    "x": 584,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Enter",
+    "label": "Enter",
+    "hid": 40,
+    "slot": 56,
+    "x": 632,
+    "y": 176,
+    "width": 106,
+    "height": 48
+  },
+  {
+    "code": "ShiftLeft",
+    "label": "Shift",
+    "hid": 225,
+    "slot": 57,
+    "x": 20,
+    "y": 228,
+    "width": 106,
+    "height": 48
+  },
+  {
+    "code": "KeyZ",
+    "label": "Z",
+    "hid": 29,
+    "slot": 58,
+    "x": 128,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyX",
+    "label": "X",
+    "hid": 27,
+    "slot": 59,
+    "x": 176,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyC",
+    "label": "C",
+    "hid": 6,
+    "slot": 60,
+    "x": 224,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyV",
+    "label": "V",
+    "hid": 25,
+    "slot": 61,
+    "x": 272,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyB",
+    "label": "B",
+    "hid": 5,
+    "slot": 62,
+    "x": 320,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyN",
+    "label": "N",
+    "hid": 17,
+    "slot": 63,
+    "x": 368,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "KeyM",
+    "label": "M",
+    "hid": 16,
+    "slot": 64,
+    "x": 416,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Comma",
+    "label": ",",
+    "hid": 54,
+    "slot": 65,
+    "x": 464,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Period",
+    "label": ".",
+    "hid": 55,
+    "slot": 66,
+    "x": 512,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Slash",
+    "label": "/",
+    "hid": 56,
+    "slot": 67,
+    "x": 560,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "ShiftRight",
+    "label": "Shift",
+    "hid": 229,
+    "slot": 68,
+    "x": 608,
+    "y": 228,
+    "width": 130,
+    "height": 48
+  },
+  {
+    "code": "ControlLeft",
+    "label": "Ctrl",
+    "hid": 224,
+    "slot": 69,
+    "x": 20,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "MetaLeft",
+    "label": "Win",
+    "hid": 227,
+    "slot": 70,
+    "x": 80,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "AltLeft",
+    "label": "Alt",
+    "hid": 226,
+    "slot": 71,
+    "x": 140,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "Space",
+    "label": "",
+    "hid": 44,
+    "slot": 72,
+    "x": 200,
+    "y": 280,
+    "width": 298,
+    "height": 48
+  },
+  {
+    "code": "AltRight",
+    "label": "Alt",
+    "hid": 230,
+    "slot": 73,
+    "x": 500,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "Fn",
+    "label": "Fn",
+    "hid": 231,
+    "slot": 74,
+    "x": 560,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "ContextMenu",
+    "label": "Menu",
+    "hid": 101,
+    "slot": 75,
+    "x": 620,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "ControlRight",
+    "label": "Ctrl",
+    "hid": 228,
+    "slot": 76,
+    "x": 680,
+    "y": 280,
+    "width": 58,
+    "height": 48
+  },
+  {
+    "code": "Insert",
+    "label": "Ins",
+    "hid": 73,
+    "slot": 77,
+    "x": 764,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Home",
+    "label": "Home",
+    "hid": 74,
+    "slot": 78,
+    "x": 812,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "PageUp",
+    "label": "PgUp",
+    "hid": 75,
+    "slot": 79,
+    "x": 860,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Delete",
+    "label": "Del",
+    "hid": 76,
+    "slot": 80,
+    "x": 764,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "End",
+    "label": "End",
+    "hid": 77,
+    "slot": 81,
+    "x": 812,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "PageDown",
+    "label": "PgDn",
+    "hid": 78,
+    "slot": 82,
+    "x": 860,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "ArrowLeft",
+    "label": "\u2190",
+    "hid": 80,
+    "slot": 83,
+    "x": 764,
+    "y": 280,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "ArrowDown",
+    "label": "\u2193",
+    "hid": 81,
+    "slot": 84,
+    "x": 812,
+    "y": 280,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "ArrowRight",
+    "label": "\u2192",
+    "hid": 79,
+    "slot": 85,
+    "x": 860,
+    "y": 280,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "ArrowUp",
+    "label": "\u2191",
+    "hid": 82,
+    "slot": 86,
+    "x": 812,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "NumLock",
+    "label": "Num",
+    "hid": 83,
+    "slot": 87,
+    "x": 932,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "NumpadDivide",
+    "label": "/",
+    "hid": 84,
+    "slot": 88,
+    "x": 980,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "NumpadMultiply",
+    "label": "*",
+    "hid": 85,
+    "slot": 89,
+    "x": 1028,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "NumpadSubtract",
+    "label": "-",
+    "hid": 86,
+    "slot": 90,
+    "x": 1076,
+    "y": 72,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad7",
+    "label": "7",
+    "hid": 95,
+    "slot": 91,
+    "x": 932,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad8",
+    "label": "8",
+    "hid": 96,
+    "slot": 92,
+    "x": 980,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad9",
+    "label": "9",
+    "hid": 97,
+    "slot": 93,
+    "x": 1028,
+    "y": 124,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad4",
+    "label": "4",
+    "hid": 92,
+    "slot": 94,
+    "x": 932,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad5",
+    "label": "5",
+    "hid": 93,
+    "slot": 95,
+    "x": 980,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad6",
+    "label": "6",
+    "hid": 94,
+    "slot": 96,
+    "x": 1028,
+    "y": 176,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad1",
+    "label": "1",
+    "hid": 89,
+    "slot": 97,
+    "x": 932,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad2",
+    "label": "2",
+    "hid": 90,
+    "slot": 98,
+    "x": 980,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "Numpad3",
+    "label": "3",
+    "hid": 91,
+    "slot": 99,
+    "x": 1028,
+    "y": 228,
+    "width": 46,
+    "height": 48
+  },
+  {
+    "code": "NumpadAdd",
+    "label": "+",
+    "hid": 87,
+    "slot": 100,
+    "x": 1076,
+    "y": 124,
+    "width": 46,
+    "height": 100
+  },
+  {
+    "code": "NumpadEnter",
+    "label": "Enter",
+    "hid": 88,
+    "slot": 101,
+    "x": 1076,
+    "y": 228,
+    "width": 46,
+    "height": 100
+  },
+  {
+    "code": "Numpad0",
+    "label": "0",
+    "hid": 98,
+    "slot": 102,
+    "x": 932,
+    "y": 280,
+    "width": 94,
+    "height": 48
+  },
+  {
+    "code": "NumpadDecimal",
+    "label": ".",
+    "hid": 99,
+    "slot": 103,
+    "x": 1028,
+    "y": 280,
+    "width": 46,
+    "height": 48
+  }
+]

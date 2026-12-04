@@ -27,7 +27,10 @@ export function shortcutMapping(key:number,modifiers:number[]):MouseMapping {
  return {action_type:4,value:0,events:[...held.map(code=>[1,code]),[3,50],...[...held].reverse().map(code=>[2,code])]};
 }
 export const demoMouse:MouseDevice={identity:{path:'/preview/mouse',model:'usb:046d:c094:0',service_owner:'preview',connection:'preview'},name:'Logitech PRO X Wireless',model_id:'logitech-superlight',serial:'PREVIEW',transport:'usb'};
-export function demoMouseState():MouseState{return {device:demoMouse,battery:{percentage:75,status:'charging'},profiles:Array.from({length:5},(_,index)=>({index,name:'',active:index===0,disabled:index!==0,dirty:false,capabilities:[102],report_rate:1000,report_rates:[125,250,500,1000],resolutions:[400,800,1600,3200,25600].map((dpi,i)=>({index:i,dpi:[dpi,dpi],separate_axes:false,allowed:[100,200,400,800,1600,3200,6400,12800,25600],active:i===1,disabled:false})),buttons:Array.from({length:5},(_,i)=>({index:i,action_types:[0,1,2,3,4],mapping:{action_type:1,value:i+1,events:[]}}))}))};}
+export const demoG903:MouseDevice={identity:{path:'/preview/g903',model:'usb:046d:c086:0',service_owner:'preview',connection:'preview-g903'},name:'Logitech G903',model_id:'logitech-g903',serial:'PREVIEW-G903',transport:'usb'};
+export const demoMice=[demoMouse,demoG903];
+export function mouseModelName(device:MouseDevice):string{return device.model_id==='logitech-g903'?'G903':device.model_id==='logitech-g903-hero'?'G903 HERO':'PRO X SUPERLIGHT';}
+export function demoMouseState(device:MouseDevice=demoMouse):MouseState{return {device,battery:{percentage:75,status:'charging'},profiles:Array.from({length:5},(_,index)=>({index,name:'',active:index===0,disabled:index!==0,dirty:false,capabilities:[102],report_rate:1000,report_rates:[125,250,500,1000],resolutions:[400,800,1600,3200,25600].map((dpi,i)=>({index:i,dpi:[dpi,dpi],separate_axes:false,allowed:[100,200,400,800,1600,3200,6400,12800,25600],active:i===1,disabled:false})),buttons:Array.from({length:device.model_id.startsWith('logitech-g903')?11:5},(_,i)=>({index:i,action_types:[0,1,2,3,4],mapping:{action_type:1,value:i+1,events:[]}}))}))};}
 
 export type MouseColor='black'|'white';
 export const MOUSE_COLOR_KEY='zerokey.superlight.color';

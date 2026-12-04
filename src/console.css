@@ -143,3 +143,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .shell .photo-board .physical-key:hover:not(:disabled), .shell .photo-board .physical-key:focus-visible { outline-color: var(--amber); background: #ffb54726; }
 
 .console-version { color: var(--muted); font: 10px var(--mono); }
+
+/* Logitech product photos keep their own proportions and fit short windows. */
+.mouse-overview .mouse-pedestal { height: clamp(160px, 28dvh, 270px); display: grid; place-items: center; }
+.mouse-pedestal .superlight-photo { width: 100%; height: 100%; padding: 14px; }
+.console-editor .g513-board { max-width: 1120px; }
+.console-editor .g513-board .physical-key { min-width: 0; min-height: 0; }
+.console-editor .g513-board.photo-board .physical-key { border-color: transparent; box-shadow: none; }
+.console-editor .g513-board.photo-board .physical-key > i { display: none; }
+.console-editor .g513-board.photo-board .physical-key.selected { border-color: var(--amber); background: #ffb54722; }
+/* Eleven buttons fit beside the assignment editor without pushing it away. */
+.mouse-settings:has(.mouse-buttons-grid) { display: flex; flex-direction: column; overflow: hidden; }
+.mouse-settings:has(.mouse-buttons-grid) .mouse-profile-bar { flex-shrink: 0; }
+.mouse-buttons-grid { flex: 1; min-height: 0; align-items: stretch; }
+.mouse-buttons-grid > .panel { min-height: 0; overflow-y: auto; }
+.mouse-buttons-grid > .panel:first-child { display: flex; flex-direction: column; overflow: hidden; }
+.mouse-button-list { grid-template-columns: repeat(2,minmax(0,1fr)); min-height: 0; overflow-y: auto; align-content: start; padding: 2px; }
+.mouse-button-list > button { min-width: 0; padding: 10px; }
+.mouse-button-list > button > span:last-child { min-width: 0; }
+.mouse-button-list small { overflow-wrap: anywhere; }
+@media (max-height: 680px) {
+  .console-editor .board-viewport { padding-block: 18px; }
+  .mouse-overview { gap: 8px; }
+  .mouse-overview .mouse-pedestal { height: 160px; }
+  .mouse-performance-grid > .mouse-overview { justify-content: flex-start; }
+}
+@media (max-height: 680px) {
+  .mouse-button-list { gap: 6px; }
+  .mouse-button-list > button { padding: 6px; gap: 8px; }
+  .mouse-button-list > button > span:last-child { gap: 2px; }
+  .mouse-button-list small { font-size: 11px; }
+}

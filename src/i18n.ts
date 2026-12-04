@@ -4,6 +4,11 @@ export const LOCALE_STORAGE_KEY = 'zerokey.language';
 // Spanish source messages and their English equivalents. Device names,
 // physical key legends and user-provided filenames are left unchanged.
 export const messages: Record<string, string> = {
+  "Iluminación enviada sin lectura de confirmación del hardware.": "Lighting sent without hardware readback.",
+  "Colores enviados sin lectura de confirmación del hardware.": "Colors sent without hardware readback.",
+  "La lectura de configuración de este teclado aún no está implementada": "Configuration readback is not implemented for this keyboard",
+  "No hay estado previo leído de este teclado para restaurar": "No previous hardware state is available to restore",
+  "G513 experimental: RGB estático e iluminación por tecla. Los valores son locales a esta sesión; no hay lectura del hardware ni recuperación.": "Experimental G513: static RGB and per-key lighting. Values are local to this session; hardware readback and recovery are unavailable.",
   "Cancelar": "Cancel",
   "Configuración de la aplicación": "App settings",
   "Cerrar configuración": "Close settings",

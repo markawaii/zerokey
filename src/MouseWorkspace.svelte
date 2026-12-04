@@ -3,7 +3,7 @@ import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import MouseImage from './MouseImage.svelte';
 import {translate,type Locale} from './i18n';
-import {type MouseDevice,type MouseColor,type MouseState,type MouseStatus,type MouseDiscovery,type MouseProfile,type MouseChange,type MouseMapping,demoMouseState,mouseButtonNames,mouseSpecialActions,mouseMediaKeys,mouseKeyOptions,mouseKeyName,mappingLabel,shortcutMapping,findReconnectedMouse,batteryLabel} from './mouse';
+import {type MouseDevice,type MouseColor,type MouseState,type MouseStatus,type MouseDiscovery,type MouseProfile,type MouseChange,type MouseMapping,demoMouseState,mouseModelName,mouseButtonNames,mouseSpecialActions,mouseMediaKeys,mouseKeyOptions,mouseKeyName,mappingLabel,shortcutMapping,findReconnectedMouse,batteryLabel} from './mouse';
 let {device,locale=$bindable('en'),color=$bindable('black'),onback,preview=false,readOnly=false}:{device:MouseDevice;locale:Locale;color:MouseColor;onback:()=>void;preview?:boolean;readOnly?:boolean}=$props();
 function t(message:string){return translate(locale,message);}
 let selectedDevice=$state<MouseDevice|null>(null),telemetry=$state<MouseStatus|null>(null);
@@ -32,7 +32,7 @@ function markDisconnected(){
  return leave;
 }
 async function load(){await run(async()=>{
- try{const next=preview?demoMouseState():await invoke<MouseState&{can_undo?:boolean}>('read_mouse',{device:currentDevice.identity});if(!disposed)acceptState(next);}
+ try{const next=preview?demoMouseState(currentDevice):await invoke<MouseState&{can_undo?:boolean}>('read_mouse',{device:currentDevice.identity});if(!disposed)acceptState(next);}
  catch(e){markDisconnected();throw e;}
 });}
 async function refreshConnection(){
@@ -91,7 +91,7 @@ onMount(()=>{
 <div class="shell mouse-workspace">
   <aside>
     <div class="brand"><span class="brand-mark" aria-hidden="true">Z</span><strong>ZERO<span>KEY</span></strong></div>
-    <button class="device-switch-btn" disabled={busy} onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><i class="online-dot" class:offline-dot={!connected}></i><strong>PRO X SUPERLIGHT</strong></button>
+    <button class="device-switch-btn" disabled={busy} onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><i class="online-dot" class:offline-dot={!connected}></i><strong>{mouseModelName(currentDevice)}</strong></button>
     <nav aria-label={t('Customization')}>
       {#each [{id:'performance',label:'Performance'},{id:'buttons',label:'Buttons'},{id:'device',label:'Device'}] as tab}
         <button aria-label={t(tab.label)} title={t(tab.label)} class:active={section===tab.id} disabled={busy} onclick={()=>{section=tab.id as typeof section;}}><span class="nav-icon" aria-hidden="true">{tab.id==='performance'?'◎':tab.id==='buttons'?'⌁':'⚙'}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>
@@ -125,7 +125,7 @@ onMount(()=>{
       {#if profile}
         {#if section==='performance'}
           <div class="mouse-performance-grid">
-            <section class="panel mouse-overview"><MouseImage {color}/><h2>PRO X SUPERLIGHT</h2><p>{currentDevice.name}</p><div class="mouse-telemetry" aria-live="polite"><div class="mouse-battery" class:low={battery?.percentage!==null&&battery?.percentage!==undefined&&battery.percentage<=20}><svg viewBox="0 0 28 16" width="28" height="16" fill="none" aria-hidden="true"><rect x="1" y="1" width="23" height="14" rx="3" stroke="currentColor"/><path d="M26 5v6" stroke="currentColor" stroke-width="2"/>{#if battery?.percentage!==null&&battery?.percentage!==undefined}<rect x="3" y="3" width={19*battery.percentage/100} height="10" rx="1" fill="currentColor"/>{/if}</svg><strong>{battery?.percentage!==null&&battery?.percentage!==undefined?battery.percentage+'%':'—'}</strong><span>{battery?t(batteryLabel(battery.status)):t('Battery unavailable')}</span></div></div><div class="mouse-colors" role="group" aria-label={t('Mouse appearance')}><button class:chosen={color==='black'} aria-pressed={color==='black'} onclick={()=>color='black'}><i class="black"></i>{t('Black')}</button><button class:chosen={color==='white'} aria-pressed={color==='white'} onclick={()=>color='white'}><i class="white"></i>{t('White')}</button></div><div class="mouse-stats"><div><small>{t('Current profile')}</small><strong>{(activeProfile?.index??0)+1}</strong></div><div><small>{t('Polling rate')}</small><strong>{profile.report_rate} <span>Hz</span></strong></div><div><small>{t('Buttons')}</small><strong>{profile.buttons.length}</strong></div></div></section>
+            <section class="panel mouse-overview"><div class="device-pedestal mouse-pedestal"><MouseImage {color} model={currentDevice.model_id}/></div><h2>{mouseModelName(currentDevice)}</h2><p>{currentDevice.name}</p><div class="mouse-telemetry" aria-live="polite"><div class="mouse-battery" class:low={battery?.percentage!==null&&battery?.percentage!==undefined&&battery.percentage<=20}><svg viewBox="0 0 28 16" width="28" height="16" fill="none" aria-hidden="true"><rect x="1" y="1" width="23" height="14" rx="3" stroke="currentColor"/><path d="M26 5v6" stroke="currentColor" stroke-width="2"/>{#if battery?.percentage!==null&&battery?.percentage!==undefined}<rect x="3" y="3" width={19*battery.percentage/100} height="10" rx="1" fill="currentColor"/>{/if}</svg><strong>{battery?.percentage!==null&&battery?.percentage!==undefined?battery.percentage+'%':'—'}</strong><span>{battery?t(batteryLabel(battery.status)):t('Battery unavailable')}</span></div></div>{#if currentDevice.model_id==='logitech-superlight'}<div class="mouse-colors" role="group" aria-label={t('Mouse appearance')}><button class:chosen={color==='black'} aria-pressed={color==='black'} onclick={()=>color='black'}><i class="black"></i>{t('Black')}</button><button class:chosen={color==='white'} aria-pressed={color==='white'} onclick={()=>color='white'}><i class="white"></i>{t('White')}</button></div>{/if}<div class="mouse-stats"><div><small>{t('Current profile')}</small><strong>{(activeProfile?.index??0)+1}</strong></div><div><small>{t('Polling rate')}</small><strong>{profile.report_rate} <span>Hz</span></strong></div><div><small>{t('Buttons')}</small><strong>{profile.buttons.length}</strong></div></div></section>
             <div class="mouse-controls-stack">
               <section class="panel"><div class="mouse-section-heading"><h2>{t('Sensitivity')}</h2><span>DPI</span></div><p class="mouse-help">{t('Choose a DPI level to edit. Changes are sent only when you save.')}</p>
                 <div class="mouse-dpi-levels" aria-label={t('DPI levels')}>{#each profile.resolutions as r}<button class:chosen={resolutionIndex===r.index} disabled={busy} aria-pressed={resolutionIndex===r.index} onclick={()=>chooseResolution(r.index)}><small>{t('Level')} {r.index+1}{r.active?' · '+t('Active'):''}</small><strong>{r.dpi[0]}</strong></button>{/each}</div>
@@ -139,8 +139,8 @@ onMount(()=>{
           </div>
         {:else if section==='buttons'}
           <div class="mouse-buttons-grid">
-            <section class="panel"><h2>{t('Button assignments')}</h2><div class="mouse-button-list">{#each profile.buttons as b}<button class:chosen={buttonIndex===b.index} disabled={busy} onclick={()=>{buttonIndex=b.index;action='keep';}}><span class="mouse-button-number">{b.index+1}</span><span><strong>{t(mouseButtonNames[b.index]??'Button')}</strong><small>{t(mappingLabel(b.mapping))}</small></span></button>{/each}</div></section>
-            <section class="panel"><h2>{t(mouseButtonNames[buttonIndex]??'Button')}</h2>{#if button}<p class="mouse-help">{t('Current assignment')}: <strong>{t(mappingLabel(button.mapping))}</strong></p>
+            <section class="panel"><h2>{t('Button assignments')}</h2><div class="mouse-button-list">{#each profile.buttons as b}<button class:chosen={buttonIndex===b.index} disabled={busy} onclick={()=>{buttonIndex=b.index;action='keep';}}><span class="mouse-button-number">{b.index+1}</span><span><strong>{t(mouseButtonNames[b.index]??'Button')}{b.index>=mouseButtonNames.length?' '+(b.index+1):''}</strong><small>{t(mappingLabel(b.mapping))}</small></span></button>{/each}</div></section>
+            <section class="panel"><h2>{t(mouseButtonNames[buttonIndex]??'Button')}{buttonIndex>=mouseButtonNames.length?' '+(buttonIndex+1):''}</h2>{#if button}<p class="mouse-help">{t('Current assignment')}: <strong>{t(mappingLabel(button.mapping))}</strong></p>
               {#if button.mapping.action_type===4}<div class="mouse-macro-preview" aria-label={t('Existing macro')}>{#each button.mapping.events as event}<span>{event[0]===3?event[1]+' ms':(event[0]===1?'↓ ':'↑ ')+mouseKeyName(event[1])}</span>{/each}</div>{/if}
               {#if button.index===0}<p class="mouse-help">{t('The primary mouse button is protected.')}</p>{:else}
                 <label for="mouse-action">{t('New assignment')}</label><select id="mouse-action" bind:value={action} disabled={busy||profile.disabled}>

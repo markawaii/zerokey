@@ -1,4 +1,4 @@
-//! Linux Superlight support through ratbagd's versioned local D-Bus API.
+//! Linux Logitech mouse support through ratbagd's versioned local D-Bus API.
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -204,8 +204,17 @@ pub struct MouseApplied {
     pub backup: String,
 }
 
-fn supported(model: &str) -> bool {
-    matches!(model, "usb:046d:c094:0" | "usb:046d:4093:0")
+// Exact identities from libratbag data/devices; capabilities come from D-Bus.
+fn model_spec(model: &str) -> Option<(&'static str, &'static str)> {
+    Some(match model {
+        "usb:046d:c094:0" => ("logitech-superlight", "usb"),
+        "usb:046d:4093:0" => ("logitech-superlight", "wireless"),
+        "usb:046d:c086:0" => ("logitech-g903", "usb"),
+        "usb:046d:4067:0" => ("logitech-g903", "wireless"),
+        "usb:046d:c091:0" => ("logitech-g903-hero", "usb"),
+        "usb:046d:4087:0" => ("logitech-g903-hero", "wireless"),
+        _ => return None,
+    })
 }
 fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<MouseChange> {
     if state.profiles.iter().any(|p| p.dirty) {
@@ -543,9 +552,7 @@ mod platform {
             for path in paths {
                 let proxy = self.proxy(&path);
                 let model: String = get(&proxy, DEVICE, "Model")?;
-                if !supported(&model) {
-                    continue;
-                }
+                let Some((model_id, transport)) = model_spec(&model) else { continue; };
                 let name: String = get(&proxy, DEVICE, "Name")?;
                 // The kernel HID generation path changes when a device is replaced, even
                 // when Linux reuses hidrawN. It is an additional connection guard.
@@ -558,12 +565,7 @@ mod platform {
                     .to_string_lossy()
                     .into_owned();
                 let serial = hid_serial(Path::new(&connection));
-                let transport = if model == "usb:046d:c094:0" {
-                    "usb"
-                } else {
-                    "wireless"
-                }
-                .to_string();
+                let transport = transport.to_string();
                 devices.push(MouseDevice {
                     serial,
                     transport,
@@ -574,7 +576,7 @@ mod platform {
                         connection,
                     },
                     name,
-                    model_id: "logitech-superlight".into(),
+                    model_id: model_id.into(),
                 });
             }
             Ok(devices)
@@ -808,7 +810,7 @@ mod platform {
         let present = hidapi::HidApi::new()
             .map(|api| {
                 api.device_list().any(|d| {
-                    d.vendor_id() == 0x046d && matches!(d.product_id(), 0xc094 | 0x4093 | 0xc547)
+                    d.vendor_id() == 0x046d && matches!(d.product_id(), 0xc094 | 0x4093 | 0xc547 | 0xc086 | 0x4067 | 0xc091 | 0x4087)
                 })
             })
             .unwrap_or(false);
@@ -1180,6 +1182,6 @@ mod tests {
         b = a.clone();
         b.service_owner = ":1.2".into();
         assert_ne!(a.key().unwrap(), b.key().unwrap());
-        assert!(!supported("usb:046d:c099:0"));
+        assert!(model_spec("usb:046d:c099:0").is_none());
     }
 }

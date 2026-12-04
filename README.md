@@ -132,3 +132,7 @@ Las funciones no implementadas aparecen deshabilitadas. Si desconectas el teclad
 - **Encontraste un error:** abre un [issue](https://github.com/markawaii/zerokey/issues) con modelo, sistema, versión de ZeroKey y pasos para reproducirlo.
 - **Quieres compilar:** consulta la [guía de desarrollo](docs/DEVELOPMENT.md).
 - **Quieres contribuir o probar hardware:** revisa [cómo contribuir](CONTRIBUTING.md), el [formato de informe físico](docs/COMPATIBILITY.md#physical-test-report) y el [plan de evolución](docs/ROADMAP.md).
+
+### Integraciones experimentales sin hardware
+
+Se incorporan **Logitech G903 / G903 HERO** mediante ratbagd y **G513** con RGB estático y por tecla en Linux. Verificados por simulación; **sin validación física**. [Alcance, vista previa y guía para crear integraciones](docs/DEVICE_INTEGRATIONS.md).

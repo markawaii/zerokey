@@ -25,7 +25,7 @@ impl Protocol {
                 macros: true,
                 lighting_readback: true,
             },
-            Self::SemitekGk6x => DeviceCapabilities {
+            Self::SemitekGk6x | Self::LogitechG513 => DeviceCapabilities {
                 key_remapping: false,
                 macros: false,
                 lighting_readback: false,
@@ -38,7 +38,7 @@ impl Protocol {
             Ok(())
         } else {
             Err(
-                "El remapeo del GK61X todavía no está implementado. No se guardó ningún cambio."
+                "El remapeo de este teclado todavía no está implementado. No se guardó ningún cambio."
                     .into(),
             )
         }
@@ -49,7 +49,7 @@ impl Protocol {
             Ok(())
         } else {
             Err(
-                "Las macros del GK61X todavía no están implementadas. No se guardó ningún cambio."
+                "Las macros de este teclado todavía no están implementadas. No se guardó ningún cambio."
                     .into(),
             )
         }
@@ -59,7 +59,7 @@ impl Protocol {
         if self.capabilities().lighting_readback {
             Ok(())
         } else {
-            Err("El GK61X no permite leer su configuración con este controlador. Las copias y la restauración no están disponibles.".into())
+            Err("Este controlador no permite leer su configuración con este controlador. Las copias y la restauración no están disponibles.".into())
         }
     }
 }

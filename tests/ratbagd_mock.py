@@ -33,6 +33,8 @@ def set_prop(c,sender,path,iface,name,value):
 def method(c,sender,path,iface,name,parameters,invocation):
  global saved,fail_next,ignore_next
  if iface=='org.zerokey.MockControl':
+  if name=='SetModel':
+   objects[DEV][1]['Model']=GLib.Variant('s',parameters.unpack()[0]);invocation.return_value(GLib.Variant('()',()));return
   fail_next=name=='FailNext';ignore_next=name=='IgnoreNext';invocation.return_value(GLib.Variant('()',()));return
  if name=='SetActive':
   group=P if path in P else next(group for group in R if path in group)
@@ -54,7 +56,7 @@ for path,(kind,values) in objects.items():
  methods='<method name="Commit"><arg type="u" direction="out"/></method><signal name="Resync"/>' if kind=='Device' else '<method name="SetActive"><arg type="u" direction="out"/></method>' if kind in ('Profile','Resolution') else ''
  info=Gio.DBusNodeInfo.new_for_xml(f'<node><interface name="org.freedesktop.ratbag1.{kind}">{props}{methods}</interface></node>')
  conn.register_object(path,info.interfaces[0],method,get_prop,set_prop)
-info=Gio.DBusNodeInfo.new_for_xml('<node><interface name="org.zerokey.MockControl"><method name="FailNext"/><method name="IgnoreNext"/></interface></node>')
+info=Gio.DBusNodeInfo.new_for_xml('<node><interface name="org.zerokey.MockControl"><method name="SetModel"><arg type="s" direction="in"/></method><method name="FailNext"/><method name="IgnoreNext"/></interface></node>')
 conn.register_object(ROOT,info.interfaces[0],method,None,None)
 Path(sys.argv[1]).write_text('ready')
 GLib.MainLoop().run()

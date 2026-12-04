@@ -1,4 +1,5 @@
 <script lang="ts">
+import LogitechKeyboardImage from './LogitechKeyboardImage.svelte';
 import {onMount, tick} from 'svelte';
 import {version as appVersion} from '../package.json';
 import HeadsetWorkspace from './HeadsetWorkspace.svelte';
@@ -6,11 +7,13 @@ import HeadsetImage from './HeadsetImage.svelte';
 import {type Headset,demoHeadset} from './headset';
 import MouseWorkspace from './MouseWorkspace.svelte';
 import MouseImage from './MouseImage.svelte';
-import {type MouseDevice,type MouseDiscovery,demoMouse,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
+import {type MouseDevice,type MouseDiscovery,demoMice,mouseModelName,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
 import HeaderTools from './HeaderTools.svelte';
 import x85Lavender from './assets/x85-pro-lavender-cutout.png';
 import gk61BluePink from './assets/gk61-blue-pink-cutout.png';
 import lk67Blue from './assets/lk67-blue-cutout.png';
+import g513Carbon from './assets/g513-carbon.png';
+import g513PhotoLayout from './g513-photo-layout.json';
 import x85PhotoLayout from './x85-photo-layout.json';
 import {translate, readLocale, LOCALE_STORAGE_KEY, type Locale} from './i18n';
 import {invoke} from '@tauri-apps/api/core';
@@ -18,7 +21,7 @@ import {listen} from '@tauri-apps/api/event';
 import {getModelSpec, type ConnectedDevice} from './devices';
 import {NO_CAPABILITIES, capabilitiesForModel, canUseSection, commandSupportError, type DeviceCapabilities} from './capabilities';
 
-const keyboardCovers:Record<string,string>={'x85-pro':x85Lavender,'gk61x':gk61BluePink,'gamakay-lk67':lk67Blue};
+const keyboardCovers:Record<string,string>={'x85-pro':x85Lavender,'gk61x':gk61BluePink,'gamakay-lk67':lk67Blue,'logitech-g513':g513Carbon};
 
 type Lighting={mode:number;speed:number;brightness:number;option:number;rgb:number[]};
 type Settings={
@@ -93,19 +96,22 @@ const screenPreviewPlacement=$derived(screenUrl?screenPlacement:savedScreenPlace
 const capabilities=$derived(settings?.capabilities??NO_CAPABILITIES);
 const activeSpec=$derived(getModelSpec(settings?.model_id));
 const layout=$derived(activeSpec.layout);
-const hasPhoto=$derived(activeSpec.model_id==='x85-pro');
+const isG513=$derived(activeSpec.model_id==='logitech-g513');
+const hasPhoto=$derived(['x85-pro','logitech-g513'].includes(activeSpec.model_id));
+const activePhoto=$derived(isG513?g513Carbon:x85Lavender);
 const showPhoto=$derived(hasPhoto&&photoView);
 // Frame the keyboard body, excluding the transparent margins of the source PNG.
 // Apply the same coordinates to the photo, key hotspots and TFT preview.
-const photoFrame={x:35,y:105,width:1705,height:745};
+const photoFrame=$derived(isG513?{x:25,y:245,width:1334,height:410}:{x:35,y:105,width:1705,height:745});
 function photoBounds(rect:{x:number;y:number;width:number;height:number}){
   return {left:(rect.x-photoFrame.x)/photoFrame.width*100,top:(rect.y-photoFrame.y)/photoFrame.height*100,width:rect.width/photoFrame.width*100,height:rect.height/photoFrame.height*100};
 }
-const photoImageBounds=photoBounds({x:0,y:0,width:1774,height:887});
-const photoScreenBounds=photoBounds({x:1586,y:593,width:82,height:75});
+const photoImageBounds=$derived(photoBounds(isG513?{x:0,y:0,width:1384,height:1038}:{x:0,y:0,width:1774,height:887}));
+const photoScreenBounds=$derived(photoBounds({x:1586,y:593,width:82,height:75}));
 // Photo coordinates are visual only; USB slots and HID codes stay in the device layout.
 function keyBounds(key:typeof layout[number]){
-  if(showPhoto)return photoBounds(x85PhotoLayout[key.code as keyof typeof x85PhotoLayout]);
+  if(showPhoto){const positions=isG513?g513PhotoLayout:x85PhotoLayout;return photoBounds(positions[key.code as keyof typeof positions]);}
+  if(isG513)return {left:key.x/11.52,top:key.y/3.58,width:key.width/11.52,height:key.height/3.58};
   return {left:(key.x+15)/8,top:(key.y+10)/3.3,width:key.width/8,height:key.height/3.3};
 }
 const hasScreen=$derived(settings?settings.has_screen:activeSpec.has_screen);
@@ -131,6 +137,7 @@ const keyOptions=$derived(
 const demoDevices:ConnectedDevice[]=[
   {id:'usb-lk67-1',model_id:'gamakay-lk67',name:'GamaKay LK67',vendor:'GamaKay / ROYUAN',usb_id:'0461:4002',device_id:149,fn_slot:71,max_slot:89,has_screen:false,has_knob:true,access_ok:true},
   {id:'usb-gk61x-1',model_id:'gk61x',name:'GK61X Wired',vendor:'Skyloong / Semitek',usb_id:'1ea7:0907',device_id:1,fn_slot:58,max_slot:60,has_screen:false,has_knob:false,access_ok:true},
+  {id:'usb-g513-1',model_id:'logitech-g513',name:'G513',vendor:'Logitech',usb_id:'046d:c33c',device_id:0,fn_slot:255,max_slot:103,has_screen:false,has_knob:false,access_ok:true},
   {id:'usb-x85-2',model_id:'x85-pro',name:'X85 Pro',vendor:'Attack Shark',usb_id:'3151:4015',device_id:1724,fn_slot:65,max_slot:91,has_screen:true,has_knob:true,access_ok:true}
 ].map(dev=>({...dev,capabilities:capabilitiesForModel(dev.model_id)}));
 let deviceSearch=$state('');
@@ -152,8 +159,8 @@ function matchesDevice(name:string,vendor:string,model:string,usb=''){
  return normalize(`${name} ${vendor} ${model} ${usb}`).includes(normalize(deviceSearch.trim()));
 }
 const deviceSections=$derived([
- {id:'connected',title:'Conectados ahora',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id,dev.usb_id)),headsets:headsets.filter(h=>matchesDevice(h.name,'HyperX','cloud-flight-s')),mice:mice.filter(mouse=>matchesDevice('PRO X SUPERLIGHT '+mouse.name,'Logitech',mouse.model_id))},
- ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',headsets:[] as Headset[],keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id,example.usb_id)),mice:mice.some(mouse=>mouse.model_id===demoMouse.model_id)||!matchesDevice('PRO X SUPERLIGHT','Logitech',demoMouse.model_id)?[]:[demoMouse]}]:[])
+ {id:'connected',title:'Conectados ahora',keyboards:devices.filter(dev=>matchesDevice(dev.name,dev.vendor,dev.model_id,dev.usb_id)),headsets:headsets.filter(h=>matchesDevice(h.name,'HyperX','cloud-flight-s')),mice:mice.filter(mouse=>matchesDevice(mouseModelName(mouse)+' '+mouse.name,'Logitech',mouse.model_id))},
+ ...(developmentMode?[{id:'disconnected',title:'Disconnected devices',headsets:[] as Headset[],keyboards:demoDevices.filter(example=>!devices.some(dev=>dev.model_id===example.model_id)&&matchesDevice(example.name,example.vendor,example.model_id,example.usb_id)),mice:demoMice.filter(example=>!mice.some(mouse=>mouse.model_id===example.model_id)&&matchesDevice(mouseModelName(example),'Logitech',example.model_id))}]:[])
 ]);
 let demoActiveId='usb-gk61x-1';
 const demoScreenImages:Record<string,Record<number,SavedScreenImage>>={};
@@ -173,7 +180,7 @@ function makeDemoSettings(idOrModel:string):Settings{
     has_screen:dev.has_screen,
     has_knob:dev.has_knob,
     capabilities:dev.capabilities,
-    lighting:{mode:15,speed:2,brightness:3,option:8,rgb:[0,184,252]}
+    lighting:{mode:dev.model_id==='logitech-g513'?1:15,speed:2,brightness:3,option:dev.model_id==='logitech-g513'?7:8,rgb:[0,184,252]}
   };
 }
 let demoColors:number[]=Array.from({length:384},(_,i)=>i%3===0?0:i%3===1?184:252),demoMatrix=Array(512).fill(0);
@@ -315,7 +322,7 @@ async function scanDevices(silent=false){
 
     }else{
       devices=urlPreview?structuredClone(demoDevices):[];
-      mice=urlPreview?[structuredClone(demoMouse)]:[];
+      mice=urlPreview?structuredClone(demoMice):[];
       headsets=urlPreview?[structuredClone(demoHeadset)]:[];
       mouseServiceError='';
     }
@@ -478,7 +485,7 @@ async function saveColors(){
     dirtyColors=false;
     settings=virtualMode?{...makeDemoSettings(demoActiveId),lighting:{...makeDemoSettings(demoActiveId).lighting,mode:13}}:await call<Settings>('read_settings');
     populate(settings.lighting);
-    info(capabilities.lighting_readback?t("Colores guardados y confirmados."):t("Colores enviados. El GK61X no ofrece lectura de confirmación."));
+    info(capabilities.lighting_readback?t("Colores guardados y confirmados."):t("Colores enviados sin lectura de confirmación del hardware."));
   });
 }
 async function saveGlobal(){
@@ -489,7 +496,7 @@ async function saveGlobal(){
     const light=await call<Lighting>('apply_lighting',{lighting:{mode,speed,brightness,option,rgb:mode===13?[0,200,200]:rgb(effectColor)}});
     settings={...settings,lighting:light};
     populate(light);
-    info(capabilities.lighting_readback?t("Efecto aplicado y confirmado."):t("Efecto enviado. El GK61X no ofrece lectura de confirmación."));
+    info(capabilities.lighting_readback?t("Efecto aplicado y confirmado."):t('Lighting sent without hardware readback.'));
   });
 }
 async function restoreGlobal(){
@@ -691,13 +698,13 @@ onMount(()=>{
       <button class:current={view==='workspace'&&settings?.device_uid===dev.id} disabled={busy||recording} onclick={()=>openDevice(dev)}><i class="online-dot"></i>{dev.name}<small>{dev.usb_id}</small></button>
     {/each}
     {#each mice as mouseDevice}
-      <button class:current={view==='mouse'&&selectedMouse?.identity.path===mouseDevice.identity.path} disabled={busy||recording} onclick={()=>openMouse(mouseDevice)}><i class="online-dot"></i>PRO X Superlight</button>
+      <button class:current={view==='mouse'&&selectedMouse?.identity.path===mouseDevice.identity.path} disabled={busy||recording} onclick={()=>openMouse(mouseDevice)}><i class="online-dot"></i>{mouseDevice.model_id==='logitech-superlight'?'PRO X Superlight':mouseModelName(mouseDevice)}</button>
     {/each}
     {#each headsets as headset}
       <button class:current={view==='headset'&&selectedHeadset?.id===headset.id} disabled={busy||recording} onclick={()=>{selectedHeadset=headset;view='headset';}}><i class="online-dot experimental-dot"></i>{headset.name}</button>
     {/each}
     {#if view==='workspace'&&settings&&!devices.some(d=>d.id===settings?.device_uid)}<span class="console-current"><i class="online-dot offline-dot"></i>{settings.model_name}<small>{t('Disconnected')}</small></span>{/if}
-    {#if view==='mouse'&&selectedMouse&&!mice.length}<span class="console-current">PRO X Superlight <small>{t('Disconnected')}</small></span>{/if}
+    {#if view==='mouse'&&selectedMouse&&!mice.length}<span class="console-current">{mouseModelName(selectedMouse)} <small>{t('Disconnected')}</small></span>{/if}
   </nav>
   <div class="console-tools"><HeaderTools bind:locale onerror={message=>{error=message;}}/></div>
 </header>
@@ -720,20 +727,22 @@ onMount(()=>{
         <div class="hub-grid">
           {#each deviceSection.keyboards as dev}
             {@const spec = getModelSpec(dev.model_id)}
+            {@const miniWidth = dev.model_id==='logitech-g513'?1152:800}
+            {@const miniHeight = dev.model_id==='logitech-g513'?358:330}
             <button class="hub-card" class:offline-card={offline} data-model={dev.model_id} data-connected={!offline} onclick={()=>openDevice(dev,offline)} disabled={busy}>
               <div class="hub-card-top"><span><i class="online-dot" class:offline-dot={offline}></i>{offline?t('Disconnected'):'USB'}</span><span>{dev.usb_id}</span></div>
               {#if keyboardCovers[dev.model_id]}
-                <div class="mini-board-wrap keyboard-cover"><img src={keyboardCovers[dev.model_id]} alt={dev.name}/></div>
+                <div class="mini-board-wrap keyboard-cover">{#if dev.model_id==='logitech-g513'}<LogitechKeyboardImage/>{:else}<img src={keyboardCovers[dev.model_id]} alt={dev.name}/>{/if}</div>
               {:else}
               <div class="mini-board-wrap">
                 <div class="mini-board">
                   {#each spec.layout as k}
                     <span
                       class="mini-key"
-                      style:left={(k.x+15)/8+'%'}
-                      style:top={(k.y+10)/3.3+'%'}
-                      style:width={k.width/8+'%'}
-                      style:height={k.height/3.3+'%'}
+                      style:left={(k.x+15)/miniWidth*100+'%'}
+                      style:top={(k.y+10)/miniHeight*100+'%'}
+                      style:width={k.width/miniWidth*100+'%'}
+                      style:height={k.height/miniHeight*100+'%'}
                       style:--mini-hue={Math.round((k.x*0.42+k.y*0.35)%360)}
                     ></span>
                   {/each}
@@ -767,8 +776,8 @@ onMount(()=>{
           {#each deviceSection.mice as mouseDevice}
             <button class="hub-card mouse-hub-card" class:offline-card={offline} data-model={mouseDevice.model_id} data-connected={!offline} disabled={busy} onclick={()=>openMouse(mouseDevice,offline)}>
               <div class="hub-card-top"><span><i class="online-dot" class:offline-dot={offline}></i>{offline?t('Disconnected'):'RATBAGD · HID++'}</span><span>LOGITECH</span></div>
-              <div class="mini-board-wrap"><MouseImage compact color={mouseColor}/></div>
-              <div class="hub-card-label"><span class="hub-name"><i class="online-dot" class:offline-dot={offline}></i>PRO X SUPERLIGHT</span><small>{offline?t('Disconnected'):t('Mouse')}</small></div><div class="capability-chips"><span>DPI</span><span>{t('Botones')}</span><span>{t('Batería')}</span></div>
+              <div class="mini-board-wrap"><MouseImage compact color={mouseColor} model={mouseDevice.model_id}/></div>
+              <div class="hub-card-label"><span class="hub-name"><i class="online-dot" class:offline-dot={offline}></i>{mouseModelName(mouseDevice)}</span><small>{offline?t('Disconnected'):t('Mouse')}</small></div><div class="capability-chips"><span>DPI</span><span>{t('Botones')}</span><span>{t('Batería')}</span></div>
             </button>
           {/each}
         </div>
@@ -847,7 +856,7 @@ onMount(()=>{
       </div>
 
       <div class="header-actions">
-        <div class="profiles" aria-label={t("Perfil del teclado")}>
+        {#if !isG513}<div class="profiles" aria-label={t("Perfil del teclado")}>
           <span>{t("PERFIL")}</span>
           {#each [0,1,2] as p}
             <button
@@ -860,7 +869,7 @@ onMount(()=>{
               {String(p+1).padStart(2,'0')}
             </button>
           {/each}
-        </div>
+        </div>{/if}
 
 
       </div>
@@ -952,8 +961,8 @@ onMount(()=>{
         </div>
 
         <div class="board-viewport" class:photo-viewport={showPhoto}>
-          <div class="board" class:photo-board={showPhoto} style:aspect-ratio={showPhoto?`${photoFrame.width} / ${photoFrame.height}`:null}>
-            {#if showPhoto}<img class="keyboard-photo" src={x85Lavender} alt="" draggable="false"
+          <div class="board" class:photo-board={showPhoto} class:g513-board={isG513} style:aspect-ratio={showPhoto?`${photoFrame.width} / ${photoFrame.height}`:isG513?'1152 / 358':null}>
+            {#if showPhoto}<img class="keyboard-photo" src={activePhoto} alt="" draggable="false"
               style:left={photoImageBounds.left+'%'} style:top={photoImageBounds.top+'%'}
               style:width={photoImageBounds.width+'%'} style:height={photoImageBounds.height+'%'}/>{/if}
             {#each layout as key}
@@ -1074,14 +1083,15 @@ onMount(()=>{
         </div>
       {:else}
         <section class="panel compact-panel">
+          {#if isG513}<p class="muted">{t('Experimental G513: static RGB and per-key lighting. Values are local to this session; hardware readback and recovery are unavailable.')}</p>{/if}
           <div class="effects-grid">
             <div>
               <label for="effect">{t("Efecto")}</label>
               <select id="effect" bind:value={mode} disabled={!settings||busy} onchange={saveGlobal}>
-                {#each effects as e,i}<option value={i}>{t(e)}</option>{/each}
+                {#each effects as e,i}{#if !isG513||[0,1].includes(i)}<option value={i}>{t(e)}</option>{/if}{/each}
               </select>
               <div class="quick-effects">
-                {#each [1,2,4,8,13,15] as preset}
+                {#each (isG513?[0,1]:[1,2,4,8,13,15]) as preset}
                   <button
                     type="button"
                     class="effect-chip"
@@ -1099,7 +1109,7 @@ onMount(()=>{
               <label for="rainbow">{t("Color del efecto")}</label>
               <div class="effect-color-row">
                 <label class="mod-chip" class:checked={rainbow} for="rainbow">
-                  <input id="rainbow" type="checkbox" bind:checked={rainbow} disabled={!settings||busy} onchange={saveGlobal}/>
+                  <input id="rainbow" type="checkbox" bind:checked={rainbow} disabled={!settings||busy||isG513} onchange={saveGlobal}/>
                   {t("Multicolor")}
                 </label>
                 <input type="color" aria-label={t("Color del efecto")} bind:value={effectColor} disabled={!settings||busy||rainbow} onchange={saveGlobal}/>
@@ -1127,7 +1137,7 @@ onMount(()=>{
 
             <div>
               <label for="speed">{t("Velocidad")} <span>{speed} / 4</span></label>
-              <input id="speed" type="range" min="0" max="4" bind:value={speed} disabled={!settings||busy} onchange={saveGlobal}/>
+              <input id="speed" type="range" min="0" max="4" bind:value={speed} disabled={!settings||busy||isG513} onchange={saveGlobal}/>
               <div class="level-bars" aria-hidden="true">
                 {#each [1,2,3,4] as s}<span class:lit={speed>=s}></span>{/each}
               </div>
@@ -1408,11 +1418,12 @@ onMount(()=>{
       <div class="device-grid">
         <section class="panel">
           <h2>Hardware</h2>
+          {#if isG513}<div class="device-pedestal"><LogitechKeyboardImage/></div>{/if}
           <dl>
             <div><dt>{t("Modelo")}</dt><dd>{settings?`${settings.vendor} ${settings.model_name}`:'Attack Shark X85 Pro'}</dd></div>
             <div><dt>Firmware</dt><dd class="mono">{settings?.firmware??'—'}</dd></div>
-            <div><dt>{t("Perfil activo")}</dt><dd class="mono">{settings?(settings.profile+1)+' / 3':'—'}</dd></div>
-            <div><dt>Debounce</dt><dd class="mono">{settings?.debounce??'—'} ms</dd></div>
+            <div><dt>{t("Perfil activo")}</dt><dd class="mono">{isG513?'—':settings?(settings.profile+1)+' / 3':'—'}</dd></div>
+            <div><dt>Debounce</dt><dd class="mono">{isG513?'—':(settings?.debounce??'—')+' ms'}</dd></div>
             <div><dt>ID / USB</dt><dd class="mono">{settings?`${settings.usb_id} · ID ${settings.device_id}`:'3151:4015 · ID 1724'}</dd></div>
           </dl>
         </section>
@@ -1422,7 +1433,7 @@ onMount(()=>{
           <div class="action-row">
             <div>
               <strong>{t("Exportar configuración")}</strong>
-              <small>{capabilities.lighting_readback?t("Mapas de teclas, capa Fn, colores y macros"):t("La lectura de configuración del GK61X aún no está implementada")}</small>
+              <small>{capabilities.lighting_readback?t("Mapas de teclas, capa Fn, colores y macros"):t("La lectura de configuración de este teclado aún no está implementada")}</small>
             </div>
             <button class="button primary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={exportCopy}>{t("Guardar copia local")}</button>
           </div>
@@ -1430,7 +1441,7 @@ onMount(()=>{
           <div class="action-row">
             <div>
               <strong>{t("Restaurar estado previo")}</strong>
-              <small>{capabilities.lighting_readback?t("Solo copias identificadas de este teclado. Sin número de serie, se limitan a esta ejecución."):t("No hay estado previo leído del GK61X para restaurar")}</small>
+              <small>{capabilities.lighting_readback?t("Solo copias identificadas de este teclado. Sin número de serie, se limitan a esta ejecución."):t("No hay estado previo leído de este teclado para restaurar")}</small>
             </div>
             <button class="button secondary" disabled={!settings||busy||!capabilities.lighting_readback} onclick={undo}>{t("Restaurar último cambio")}</button>
           </div>

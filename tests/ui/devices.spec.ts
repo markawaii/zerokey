@@ -5,7 +5,7 @@ const production='http://127.0.0.1:4174';
 test('development catalog searches by model and brand; production hides offline devices', async({healthyPage:page})=>{
   await installDevices(page);
   await page.goto('/');
-  await expect(page.locator('[data-device-section="disconnected"] .hub-card')).toHaveCount(4);
+  await expect(page.locator('[data-device-section="disconnected"] .hub-card')).toHaveCount(6);
   await expect(page.locator('[data-device-section="connected"] .hub-card')).toHaveCount(0);
   const search=page.getByRole('searchbox');
   await search.fill('attack');
@@ -24,11 +24,11 @@ test('development catalog searches by model and brand; production hides offline 
 test('offline keyboard and mouse workspaces never issue device commands',async({healthyPage:page})=>{
   await installDevices(page);
   await page.goto('/');
-  for(const model of ['x85-pro','gamakay-lk67','gk61x']) {
+  for(const model of ['x85-pro','gamakay-lk67','gk61x','logitech-g513']) {
     await page.locator(`[data-model="${model}"]`).click();
     await expect(page.locator('.physical-key').first()).toBeDisabled();
     await expect(page.getByRole('button',{name:'Apply effect',exact:true})).toBeDisabled();
-    if(model!=='gk61x') {
+    if(!['gk61x','logitech-g513'].includes(model)) {
       await page.locator('aside nav').getByRole('button',{name:'Keys',exact:true}).click();
       await expect(page.getByRole('button',{name:'Save assignment',exact:true})).toBeDisabled();
       await page.locator('aside nav').getByRole('button',{name:'Macros',exact:true}).click();

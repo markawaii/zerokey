@@ -181,3 +181,7 @@ npm run test:desktop
 La prueba compila un ejecutable de desarrollo con los recursos web embebidos y usa un bus D-Bus privado, un anfitrión de bandeja simulado y directorios XDG temporales. Verifica las opciones desactivadas por defecto, registro y retirada de inicio automático, persistencia, cierre y restauración de la ventana nativa, reapertura desde una segunda instancia y reversión del inicio automático tras un error de guardado. El comprobador solo se incluye en compilaciones Linux de desarrollo y exige directorios temporales aislados. No modifica las preferencias reales de inicio de sesión ni comprueba el aspecto de la bandeja del escritorio real.
 
 Las pruebas de Playwright cubren el primer inicio, rechazo explícito, persistencia, configuración desde otro espacio de trabajo, opciones independientes, cancelación y errores de lectura/guardado. Antes de publicar, comprueba también el menú nativo en el escritorio de destino, un ciclo real de cierre/inicio de sesión y el comportamiento en Windows.
+
+## Integraciones Logitech sin hardware
+
+G903/G903 HERO y G513 incluyen fixtures y límites de compatibilidad explícitos. Consulta [el flujo de integración y pruebas sin hardware](DEVICE_INTEGRATIONS.md).
