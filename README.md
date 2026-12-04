@@ -136,3 +136,9 @@ Las funciones no implementadas aparecen deshabilitadas. Si desconectas el teclad
 ### Integraciones experimentales sin hardware
 
 Se incorporan **Logitech G903 / G903 HERO** mediante ratbagd y **G513** con RGB estático y por tecla en Linux. Verificados por simulación; **sin validación física**. [Alcance, vista previa y guía para crear integraciones](docs/DEVICE_INTEGRATIONS.md).
+
+## Licencia
+
+El código de ZeroKey se publica bajo la [licencia MIT](LICENSE): permite usarlo, modificarlo y distribuirlo, incluso con fines comerciales, conservando el aviso de autoría y la licencia. No exige publicar las modificaciones.
+
+Las fotografías, marcas, fuentes y componentes de terceros conservan sus condiciones y atribuciones; no quedan relicenciados por la licencia del proyecto. Consulta los [avisos de terceros](THIRD_PARTY_NOTICES.md).

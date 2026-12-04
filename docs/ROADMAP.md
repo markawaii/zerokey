@@ -19,10 +19,10 @@ Supuestos: un mantenedor principal, hardware limitado y colaboradores voluntario
 | GamaKay LK67 | Soporte implementado en código | Documentar evidencia física independiente antes de presentarlo como verificado |
 | GK61X Wired | Envío de RGB y selección de perfil implementados, sin lectura de confirmación | Validación física por revisión; investigar lectura y funciones restantes sin habilitarlas anticipadamente |
 | Calidad | CI de compilación y pruebas Rust/TypeScript; comprobaciones locales de interfaz y servicio simulado | Versionar las pruebas de interfaz y hacerlas portables; eliminar la dependencia de hardware real del fixture D-Bus de pruebas |
-| Colaboración | Repositorio, guías de uso y desarrollo | Licencia general del proyecto, guía de contribución, plantillas de solicitudes y reglas de revisión |
+| Colaboración | Repositorio, licencia MIT, guías de uso y desarrollo | Revisión de condiciones de terceros, guía de contribución, plantillas de solicitudes y reglas de revisión |
 | Mantenimiento | Separación inicial por protocolos y módulo de ratón | Dividir responsabilidades de `App.svelte` y definir un contrato común para nuevos controladores |
 
-El archivo `src/assets/octicons-LICENSE` corresponde al icono de GitHub; no sustituye una licencia del código de ZeroKey. La elección de esa licencia queda pendiente del propietario del proyecto. Las fotos de producto requieren su propia procedencia y condiciones de uso.
+El archivo `src/assets/octicons-LICENSE` corresponde al icono de GitHub; no sustituye una licencia del código de ZeroKey. El código de ZeroKey se publica bajo la [licencia MIT](../LICENSE); los avisos y excepciones se detallan en [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Las fotos de producto requieren su propia procedencia y condiciones de uso.
 
 ## Secuencia de trabajo
 
@@ -38,7 +38,7 @@ Las fases se solapan: se puede recoger interés de usuarios y marcas desde el in
 
 ## 1. Preparar el proyecto para recibir contribuciones
 
-- Elegir y publicar una licencia general; revisar las condiciones de las dependencias y separar las de las imágenes. No copiar controladores de otros proyectos sin revisar su licencia.
+- Mantener la licencia MIT publicada; revisar las condiciones de las dependencias y separar las de las imágenes. No copiar controladores de otros proyectos sin revisar su licencia.
 - Crear `CONTRIBUTING.md` en inglés, con referencia breve en español: instalación, pruebas, estructura, propuesta de cambios y criterios para aceptar un dispositivo.
 - Añadir plantillas de issue para error, solicitud de dispositivo, resultado de prueba y propuesta de fabricante; una plantilla de PR debe exigir alcance y evidencia de validación.
 - Publicar un canal de contacto para fabricantes y responsables de revisión. Mantener la dirección de envío de hardware fuera del repositorio público.
@@ -133,7 +133,7 @@ Borrador de primer mensaje, para adaptar y revisar antes de enviar:
 
 **Validación local (2026-11-16):** compilación web sin errores ni advertencias, 27 pruebas Rust, 9 TypeScript, 10 de interfaz y una integración D-Bus aislada superadas. Chromium local seleccionado con la variable documentada; CI instala su versión correspondiente. No se ejecutaron escrituras en hardware para esta entrega.
 
-**Cierre:** comandos documentados que pasan sin periféricos y estado de soporte explícito. La licencia general sigue pendiente de la decisión del propietario; no impide preparar las pruebas y documentos.
+**Cierre:** comandos documentados que pasan sin periféricos y estado de soporte explícito. La licencia MIT está publicada; las imágenes y otros materiales de terceros conservan sus condiciones propias.
 
 ### Entrega 2 — Capacidades y contrato de controladores
 
@@ -163,7 +163,7 @@ Borrador de primer mensaje, para adaptar y revisar antes de enviar:
 
 | Dependencia | Acción necesaria |
 | --- | --- |
-| Licencia general | El propietario elige condiciones y se publica el archivo; imágenes por separado |
+| Licencia general | MIT publicada en `LICENSE`; materiales de terceros con sus condiciones y atribuciones por separado |
 | Superlight inalámbrico | Disponer del receptor para comprobar su conexión y recuperación |
 | LK67, GK61X y nuevos modelos | Unidad o probador que complete la ficha física |
 | Validación Windows | Equipo y periféricos para repetir las pruebas por función |

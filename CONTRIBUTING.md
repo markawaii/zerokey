@@ -8,7 +8,7 @@ Para compilar y ejecutar las pruebas, consulta también la [guía de desarrollo 
 
 Open an issue for a new driver or a substantial feature, describing the exact model and the first functions you want to support. Small fixes and documentation changes can go directly to a pull request.
 
-The project owner still needs to choose a general source-code license. The bundled Octicons license only covers that asset. Resolve the contribution and distribution terms with the maintainer before merging outside code; product photos have separate provenance and permissions.
+ZeroKey source code is available under the [MIT License](LICENSE). Unless explicitly stated otherwise, contributions submitted for inclusion are offered under the same license. Submit only work you have permission to contribute, and preserve third-party copyright and license notices. Product photos, trademarks, fonts and other third-party assets retain their own terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Development
 
