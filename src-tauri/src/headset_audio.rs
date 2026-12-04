@@ -22,8 +22,10 @@ pub struct Endpoint {
     pub volume: u16,
     pub muted: bool,
     pub writable: bool,
+    #[cfg(any(target_os = "linux", test))]
     #[serde(skip)]
     pub(crate) index: u64,
+    #[cfg(target_os = "linux")]
     #[serde(skip)]
     pub(crate) serial: Option<String>,
     pub channels: Vec<String>,
@@ -46,6 +48,7 @@ pub struct Change {
     pub endpoint: String,
     pub action: Action,
 }
+#[cfg(any(target_os = "linux", test))]
 trait Runner {
     fn run(&mut self, args: &[&str]) -> Result<String>;
 }
@@ -132,6 +135,7 @@ pub(crate) fn run_tool(program: &str, args: &[&str]) -> Result<String> {
     String::from_utf8(data).map_err(|e| AudioError::new("service", e))
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn endpoints(text: &str, id: &str, direction: &'static str) -> Result<Vec<Endpoint>> {
     let interface = id
         .strip_prefix("cloud-flight-s:/sys/devices/")
@@ -182,6 +186,7 @@ fn endpoints(text: &str, id: &str, direction: &'static str) -> Result<Vec<Endpoi
                 volume,
                 muted: node["mute"].as_bool()?,
                 writable: serial.is_some(),
+                #[cfg(target_os = "linux")]
                 serial,
                 channels: node["channel_map"]
                     .as_str()
@@ -195,6 +200,7 @@ fn endpoints(text: &str, id: &str, direction: &'static str) -> Result<Vec<Endpoi
         })
         .collect())
 }
+#[cfg(any(target_os = "linux", test))]
 fn read_with(runner: &mut impl Runner, id: &str) -> Result<AudioState> {
     let outputs = endpoints(&runner.run(&["-f", "json", "list", "sinks"])?, id, "output")?;
     let inputs = endpoints(
@@ -214,6 +220,7 @@ fn read_with(runner: &mut impl Runner, id: &str) -> Result<AudioState> {
         error: None,
     })
 }
+#[cfg(any(target_os = "linux", test))]
 fn apply_with(runner: &mut impl Runner, id: &str, change: &Change) -> Result<AudioState> {
     if matches!(change.action,Action::Volume{percent} if percent>100) {
         return Err(AudioError::new("range", "Volume must be between 0 and 100"));
@@ -268,6 +275,8 @@ fn apply_with(runner: &mut impl Runner, id: &str, change: &Change) -> Result<Aud
     ))
 }
 pub fn read(id: &str) -> AudioState {
+    #[cfg(not(target_os = "linux"))]
+    let _ = id;
     #[cfg(target_os = "linux")]
     let result = read_with(&mut Pactl, id);
     #[cfg(not(target_os = "linux"))]

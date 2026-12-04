@@ -94,6 +94,7 @@ pub struct MouseStatus {
     pub device: MouseDevice,
     pub battery: Option<MouseBattery>,
 }
+#[cfg(any(target_os = "linux", test))]
 fn normalized_serial(value: &str) -> Option<String> {
     let serial: String = value
         .chars()
@@ -102,12 +103,14 @@ fn normalized_serial(value: &str) -> Option<String> {
         .collect();
     (serial.len() >= 8 && serial.chars().any(|c| c != '0')).then_some(serial)
 }
+#[cfg(any(target_os = "linux", test))]
 fn hid_serial(connection: &Path) -> Option<String> {
     fs::read_to_string(connection.join("uevent"))
         .ok()?
         .lines()
         .find_map(|line| line.strip_prefix("HID_UNIQ=").and_then(normalized_serial))
 }
+#[cfg(any(target_os = "linux", test))]
 fn battery_at(root: &Path, serial: Option<&str>) -> Option<MouseBattery> {
     let serial = serial.and_then(normalized_serial)?;
     let mut matches = Vec::new();

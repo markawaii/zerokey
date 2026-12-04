@@ -1,6 +1,7 @@
 //! Local six-band processing. Only an explicitly selected USB output is routed.
 use crate::headset_audio::{AudioError, Result};
 use serde::{Deserialize, Serialize};
+#[cfg(any(target_os = "linux", test))]
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
@@ -32,6 +33,7 @@ impl Config {
     pub fn headroom_db(&self) -> f32 {
         -self.bands.iter().map(|g| g.max(0.0)).sum::<f32>()
     }
+    #[cfg(any(target_os = "linux", test))]
     fn gains(&self) -> [f64; 2] {
         let gain = 10f64.powf(self.headroom_db() as f64 / 20.0);
         [
@@ -39,6 +41,7 @@ impl Config {
             gain * (1.0 + self.balance.min(0) as f64 / 100.0),
         ]
     }
+    #[cfg(target_os = "linux")]
     fn controls(&self) -> BTreeMap<String, f64> {
         let mut params = BTreeMap::new();
         for side in ["l", "r"] {
@@ -52,6 +55,7 @@ impl Config {
         params
     }
 }
+#[cfg(any(target_os = "linux", test))]
 fn graph(config: &Config) -> Value {
     let mut nodes = vec![];
     let mut links = vec![];
@@ -263,8 +267,14 @@ impl Service {
             Err(e) => (Store::default(), Some(e)),
         };
         let selection = store.selection(id);
+        #[cfg(target_os = "linux")]
         let mut enabled = false;
+        #[cfg(not(target_os = "linux"))]
+        let enabled = false;
+        #[cfg(target_os = "linux")]
         let mut streams = 0;
+        #[cfg(not(target_os = "linux"))]
+        let streams = 0;
         #[cfg(target_os = "linux")]
         if let Some(runtime) = &inner.runtime {
             if runtime.id == id {
@@ -311,6 +321,7 @@ impl Service {
             }
             return Self::state(&mut inner, root, id);
         }
+        #[cfg(target_os = "linux")]
         let starting = matches!(change, Change::Enable { enabled: true, .. });
         let mut store = Store::load(root)?;
         if !store.devices.contains_key(id) && store.devices.len() >= 64 {
@@ -457,8 +468,8 @@ impl Service {
         Self::state(&mut inner, root, id)
     }
     pub fn shutdown(&self) {
+        #[cfg(target_os = "linux")]
         if let Ok(mut inner) = self.inner.lock() {
-            #[cfg(target_os = "linux")]
             if let Some(mut runtime) = inner.runtime.take() {
                 let _ = runtime.stop();
             }
