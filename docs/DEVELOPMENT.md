@@ -185,3 +185,7 @@ Las pruebas de Playwright cubren el primer inicio, rechazo explícito, persisten
 ## Integraciones Logitech sin hardware
 
 G903/G903 HERO y G513 incluyen fixtures y límites de compatibilidad explícitos. Consulta [el flujo de integración y pruebas sin hardware](DEVICE_INTEGRATIONS.md).
+
+## Versiones de los instaladores
+
+`node scripts/check-release-version.mjs` comprueba que npm, Cargo, sus lockfiles y Tauri tengan la misma versión. En un tag de publicación también exige coincidencia con `v<versión>`, para evitar publicar otro tag con binarios que todavía identifican una versión antigua.

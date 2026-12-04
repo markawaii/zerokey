@@ -1,5 +1,10 @@
-//! Linux Logitech mouse support through ratbagd's versioned local D-Bus API.
+//! Logitech mice: ratbagd API 2 on Linux and native HID++ on Windows.
 use crate::Result;
+#[cfg(any(target_os="windows",test))]
+#[path="mouse_native.rs"]
+mod native;
+#[cfg(target_os="windows")]
+pub use native::{discovery,read,status,apply};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Write, path::Path};
@@ -72,6 +77,8 @@ pub struct MouseProfile {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MouseState {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub onboard_mode: Option<bool>,
     pub device: MouseDevice,
     pub profiles: Vec<MouseProfile>,
     #[serde(default)]
@@ -153,6 +160,7 @@ fn battery_at(root: &Path, serial: Option<&str>) -> Option<MouseBattery> {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MouseChange {
+    OnboardMode { enabled:bool },
     Dpi {
         profile: u32,
         resolution: u32,
@@ -182,6 +190,7 @@ pub enum MouseChange {
 impl MouseChange {
     pub fn profile(&self) -> u32 {
         match self {
+            Self::OnboardMode{..}=>0,
             Self::Dpi { profile, .. }
             | Self::Rate { profile, .. }
             | Self::Button { profile, .. }
@@ -222,6 +231,9 @@ fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<
             "Mouse has pending changes from another client. Reload before continuing.".into(),
         );
     }
+    if let MouseChange::OnboardMode{..}=change {
+        return Ok(MouseChange::OnboardMode{enabled:state.onboard_mode.ok_or("Onboard mode is only available with the native HID++ backend")?});
+    }
     let p = state
         .profiles
         .iter()
@@ -234,6 +246,7 @@ fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<
         return Err("Enable this mouse profile before changing its settings.".into());
     }
     Ok(match change {
+        MouseChange::OnboardMode{..}=>unreachable!(),
         MouseChange::Dpi {
             resolution, dpi, ..
         } => {
@@ -274,7 +287,7 @@ fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<
             if *button == 0 {
                 return Err("The primary mouse button is protected.".into());
             }
-            if !b.action_types.contains(&mapping.action_type) {
+            if !b.action_types.contains(&mapping.action_type) && !(restoring&&mapping.action_type==99&&state.onboard_mode.is_some()) {
                 return Err("This button does not support the selected action.".into());
             }
             let keeps_primary = p.buttons.iter().any(|candidate| {
@@ -289,6 +302,7 @@ fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<
                 return Err("At least one primary click must remain available.".into());
             }
             match mapping.action_type {
+                99 if restoring&&state.onboard_mode.is_some()&&mapping.events.is_empty()=>{},
                 0 if mapping.value == 0 && mapping.events.is_empty() => {}
                 1 if (1..=8).contains(&mapping.value) && mapping.events.is_empty() => {}
                 2 if (0x40000001..=0x40000012).contains(&mapping.value)
@@ -375,10 +389,12 @@ fn inverse(state: &MouseState, change: &MouseChange, restoring: bool) -> Result<
 }
 // A clean Commit alone does not prove the service retained the requested value.
 fn confirms_change(state: &MouseState, change: &MouseChange) -> bool {
+    if let MouseChange::OnboardMode{enabled}=change {return state.onboard_mode==Some(*enabled);}
     let Some(p) = state.profiles.iter().find(|p| p.index == change.profile()) else {
         return false;
     };
     match change {
+        MouseChange::OnboardMode{..}=>unreachable!(),
         MouseChange::Dpi {
             resolution, dpi, ..
         } => p
@@ -674,6 +690,7 @@ mod platform {
             }
             let battery = battery_at(&self.power_supply_root, device.serial.as_deref());
             Ok(MouseState {
+                onboard_mode:None,
                 device,
                 profiles,
                 battery,
@@ -704,6 +721,7 @@ mod platform {
             let path = self.profile_path(identity, change.profile())?;
             let proxy = self.proxy(&path);
             match change {
+                MouseChange::OnboardMode{..}=>return Err("Use the native backend to change onboard mode".into()),
                 MouseChange::Dpi {
                     resolution, dpi, ..
                 } => {
@@ -850,7 +868,7 @@ mod platform {
 }
 #[cfg(target_os = "linux")]
 pub use platform::{apply, discovery, read, status};
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux",target_os="windows")))]
 pub fn discovery() -> MouseDiscovery {
     MouseDiscovery {
         available: false,
@@ -859,15 +877,15 @@ pub fn discovery() -> MouseDiscovery {
         error: Some("Mouse configuration is currently supported on Linux only.".into()),
     }
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux",target_os="windows")))]
 pub fn status(_: &MouseIdentity) -> Result<MouseStatus> {
     Err("Mouse configuration is currently supported on Linux only.".into())
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux",target_os="windows")))]
 pub fn read(_: &MouseIdentity) -> Result<MouseState> {
     Err("Mouse configuration is currently supported on Linux only.".into())
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux",target_os="windows")))]
 pub fn apply(_: &MouseIdentity, _: MouseChange, _: &Path, _: bool) -> Result<MouseApplied> {
     Err("Mouse configuration is currently supported on Linux only.".into())
 }
@@ -877,6 +895,7 @@ mod tests {
     use super::*;
     fn state() -> MouseState {
         MouseState {
+            onboard_mode:None,
             battery: None,
             device: MouseDevice {
                 serial: Some("6F1EFD01".into()),

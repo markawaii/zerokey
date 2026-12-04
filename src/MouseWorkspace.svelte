@@ -10,6 +10,7 @@ function t(message:string){return translate(locale,message);}
 let selectedDevice=$state<MouseDevice|null>(null),telemetry=$state<MouseStatus|null>(null);
 let connectionState=$state<'checking'|'connected'|'disconnected'>('checking');
 const currentDevice=$derived(selectedDevice??device);
+const nativeBackend=$derived(currentDevice.identity.service_owner.startsWith('hidpp-native-'));
 const connected=$derived(!readOnly&&(preview||connectionState==='connected'));
 let refreshing=false,disposed=false;
 let data=$state<MouseState|null>(null),busy=$state(false),error=$state(''),message=$state(''),canUndo=$state(false),lastBackup=$state('');
@@ -68,15 +69,16 @@ function demoChange(change:MouseChange){
  if(change.kind==='dpi'){const r=p.resolutions.find(r=>r.index===change.resolution);if(r)r.dpi=change.dpi!;}
  if(change.kind==='button'){const b=p.buttons.find(b=>b.index===change.button);if(b)b.mapping=change.mapping!;}
  if(change.kind==='enabled')p.disabled=!change.enabled;
+ if(change.kind==='onboard_mode')data!.onboard_mode=change.enabled;
  if(change.kind==='active_profile')for(const other of data!.profiles)other.active=other.index===p.index;
  if(change.kind==='active_resolution')for(const r of p.resolutions)r.active=r.index===change.resolution;
 }
 async function apply(change:MouseChange){if(readOnly||!connected)return;await run(async()=>{
  if(preview){demoChange(change);message=t('Preview: no changes to the mouse.');return;}
  const result=await invoke<{state:MouseState;backup:string}>('apply_mouse_change',{device:currentDevice.identity,change});
- data=result.state;telemetry={device:result.state.device,battery:result.state.battery??null};canUndo=true;lastBackup=result.backup;populate(profile);if(change.kind==='dpi'&&change.resolution!==undefined)chooseResolution(change.resolution);message=t('Settings sent through ratbagd. Check the mouse.');
+ data=result.state;telemetry={device:result.state.device,battery:result.state.battery??null};canUndo=true;lastBackup=result.backup;populate(profile);if(change.kind==='dpi'&&change.resolution!==undefined)chooseResolution(change.resolution);message=t(nativeBackend?'Mouse settings confirmed through native HID++.':'Settings sent through ratbagd. Check the mouse.');
 });}
-async function undo(){if(readOnly||!connected)return;await run(async()=>{const result=await invoke<{state:MouseState;backup:string}>('undo_mouse_change',{device:currentDevice.identity});data=result.state;canUndo=false;lastBackup=result.backup;populate(profile);message=t('Previous mouse setting sent through ratbagd.');});}
+async function undo(){if(readOnly||!connected)return;await run(async()=>{const result=await invoke<{state:MouseState;backup:string}>('undo_mouse_change',{device:currentDevice.identity});data=result.state;canUndo=false;lastBackup=result.backup;populate(profile);message=t(nativeBackend?'Previous mouse setting confirmed through native HID++.':'Previous mouse setting sent through ratbagd.');});}
 function saveButton(){
  let mapping:MouseMapping;
  if(action==='shortcut')mapping=shortcutMapping(shortcutKey,modifiers);
@@ -112,7 +114,13 @@ onMount(()=>{
     {#if !data}
       <section class="panel"><p>{busy?t('Reading mouse settings…'):t('Mouse settings are unavailable.')}</p></section>
     {:else}
-      <fieldset class="mouse-settings" disabled={readOnly||busy||!connected} aria-label={t('Mouse settings')}>
+      {#if data.onboard_mode!==undefined&&data.onboard_mode!==null}
+      <div class="notice capability-note native-mouse-mode" role="note">
+        <span>{t(data.onboard_mode?'Native HID++ controls the settings in the mouse onboard memory.':'Enable onboard memory to configure this mouse. This changes its configuration mode; existing profiles are kept.')}</span>
+        <button class="button secondary compact" disabled={readOnly||busy||!connected} onclick={()=>apply({kind:'onboard_mode',profile:0,enabled:!data!.onboard_mode})}>{t(data.onboard_mode?'Use host mode':'Enable onboard memory')}</button>
+      </div>
+      {/if}
+      <fieldset class="mouse-settings" disabled={readOnly||busy||!connected||data.onboard_mode===false} aria-label={t('Mouse settings')}>
       <section class="panel mouse-profile-bar">
         <div><label for="mouse-profile">{t('Profile to edit')}</label><select id="mouse-profile" value={profileIndex} disabled={busy} onchange={chooseProfile}>{#each data.profiles as p}<option value={p.index}>{t('Profile')} {p.index+1}{p.active?' · '+t('Active'):''}{p.disabled?' · '+t('Deshabilitado'):''}</option>{/each}</select></div>
         <div class="mouse-profile-actions">
@@ -158,7 +166,7 @@ onMount(()=>{
             {/if}</section>
           </div>
         {:else}
-          <section class="panel"><h2>{t('Mouse information')}</h2><dl><div><dt>{t('Model')}</dt><dd>{currentDevice.name}</dd></div><div><dt>USB</dt><dd class="mono">{currentDevice.identity.model}</dd></div><div><dt>{t('Configuration service')}</dt><dd>ratbagd · HID++ 2.0</dd></div><div><dt>{t('Profiles')}</dt><dd>{data.profiles.length}</dd></div><div><dt>{t('Buttons')}</dt><dd>{profile.buttons.length}</dd></div></dl>{#if lastBackup}<p class="mouse-help">{t('A private recovery copy was saved before the last change.')}</p>{/if}</section>
+          <section class="panel"><h2>{t('Mouse information')}</h2><dl><div><dt>{t('Model')}</dt><dd>{currentDevice.name}</dd></div><div><dt>USB</dt><dd class="mono">{currentDevice.identity.model}</dd></div><div><dt>{t('Configuration service')}</dt><dd>{nativeBackend?'HID++ 2.0 · Windows':'ratbagd · HID++ 2.0'}</dd></div><div><dt>{t('Profiles')}</dt><dd>{data.profiles.length}</dd></div><div><dt>{t('Buttons')}</dt><dd>{profile.buttons.length}</dd></div></dl>{#if lastBackup}<p class="mouse-help">{t('A private recovery copy was saved before the last change.')}</p>{/if}</section>
         {/if}
       {/if}
       </fieldset>

@@ -43,6 +43,10 @@ The mouse test launches a new private session bus and makes the system-bus addre
 
 Run checks relevant to your change and state the exact commands and results in the PR. Automated simulation is separate from physical-device evidence. Browser tests do not verify GTK window sizing, installer behavior or physical RGB/display output. Hardware tests such as `mouse_live_check` are opt-in and must never run in CI.
 
+## Platform requirement
+
+New device integrations must include functional Linux and Windows implementations of detection and every feature claimed for both platforms. A Windows installer, shared UI, successful Linux tests or a platform stub does not establish Windows device support. Declare any feature differences explicitly in the compatibility matrix; keep unsupported commands disabled. Exercise native transports through injectable fixtures and execute portable controller tests on the Windows build runner before publishing. Physical verification is recorded separately for each OS, connection and revision.
+
 ## Adding device support
 
 1. Identify the exact model, hardware revision, firmware if available, VID:PID, connection and operating system. Different receivers and revisions need separate evidence.

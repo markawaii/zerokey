@@ -16,7 +16,7 @@
 
 ![Hub de ZeroKey con teclados, ratón y audífono en la interfaz de escritorio](docs/images/dispositivos.png)
 
-ZeroKey permite configurar teclados mecánicos en **Linux y Windows**: iluminación RGB, asignación de teclas, macros, perfiles y pantalla, según el modelo. En **Linux**, también integra el Logitech G PRO X Superlight mediante `ratbagd` y el HyperX Cloud Flight S mediante HID y PipeWire, con soporte experimental para este último.
+ZeroKey permite configurar teclados mecánicos en **Linux y Windows**: iluminación RGB, asignación de teclas, macros, perfiles y pantalla, según el modelo. Los ratones Logitech compatibles usan `ratbagd` en **Linux** y HID++ nativo en **Windows**. En Linux también integra el HyperX Cloud Flight S mediante HID y PipeWire, con soporte experimental.
 
 **Proyecto en desarrollo.** La compatibilidad describe funciones implementadas; las comprobaciones físicas disponibles se indican por separado. Compilar para un sistema operativo no garantiza que cada dispositivo haya sido probado en él.
 
@@ -135,10 +135,12 @@ Las funciones no implementadas aparecen deshabilitadas. Si desconectas el teclad
 
 ### Integraciones experimentales sin hardware
 
-Se incorporan **Logitech G903 / G903 HERO** mediante ratbagd y **G513** con RGB estático y por tecla en Linux. Verificados por simulación; **sin validación física**. [Alcance, vista previa y guía para crear integraciones](docs/DEVICE_INTEGRATIONS.md).
+Se incorporan **Logitech G903 / G903 HERO** mediante ratbagd en Linux y HID++ nativo en Windows, y **G513** con RGB estático y por tecla en ambos sistemas. Verificados por simulación; **sin validación física**. [Alcance, vista previa y guía para crear integraciones](docs/DEVICE_INTEGRATIONS.md).
 
 ## Licencia
 
 El código de ZeroKey se publica bajo la [licencia MIT](LICENSE): permite usarlo, modificarlo y distribuirlo, incluso con fines comerciales, conservando el aviso de autoría y la licencia. No exige publicar las modificaciones.
 
 Las fotografías, marcas, fuentes y componentes de terceros conservan sus condiciones y atribuciones; no quedan relicenciados por la licencia del proyecto. Consulta los [avisos de terceros](THIRD_PARTY_NOTICES.md).
+
+La corrección preparada para **0.2.2** habilita la detección y configuración de estos Logitech en Windows. La release `v0.2.1` todavía contenía la limitación Linux y paquetes identificados internamente como `0.2.0`; hay que generar e instalar los nuevos binarios para recibir el cambio. La verificación física de ambos modelos sigue pendiente.

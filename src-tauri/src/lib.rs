@@ -44,7 +44,6 @@ pub struct DeviceSpec {
 }
 
 pub const SUPPORTED_DEVICES: &[DeviceSpec] = &[
-    #[cfg(target_os = "linux")]
     DeviceSpec {model_id:"logitech-g513",name:"G513",vendor:"Logitech",vid:0x046d,pid:0xc33c,
         protocol:Protocol::LogitechG513,interface:1,usage_page:0xff43,usage:0x0602,
         device_id:0,fn_slot:255,max_slot:103,has_screen:false,has_knob:false},
@@ -111,6 +110,8 @@ pub struct ConnectedDevice {
     pub has_screen: bool,
     pub has_knob: bool,
     pub access_ok: bool,
+    #[serde(default)]
+    pub can_grant_usb_access: bool,
     pub capabilities: DeviceCapabilities,
 }
 
@@ -181,6 +182,8 @@ fn gk6x_state_entry<'a>(states: &'a mut HashMap<String, Gk6xSoftState>, uid: &st
 
 pub struct Keyboard {
     pub device: HidDevice,
+    #[cfg(target_os = "windows")]
+    pub long_device: Option<HidDevice>,
     pub spec: &'static DeviceSpec,
     pub uid: String,
     pub serial_number: Option<String>,
@@ -263,9 +266,13 @@ fn candidate_interfaces(api: &HidApi) -> Vec<(hidapi::DeviceInfo, &'static Devic
     let mut candidates = Vec::new();
     for spec in SUPPORTED_DEVICES {
         let mut matched: Vec<_> = api.device_list().filter(|d|
-            d.vendor_id() == spec.vid && d.product_id() == spec.pid
-            && d.usage_page() == spec.usage_page && d.usage() == spec.usage
-            && d.interface_number() == spec.interface
+            if spec.protocol==Protocol::LogitechG513 {
+                logitech::g513_short_endpoint(d.vendor_id(),d.product_id(),d.usage_page(),d.usage(),d.interface_number(),cfg!(target_os="windows"))
+            }else{
+                d.vendor_id() == spec.vid && d.product_id() == spec.pid
+                && d.usage_page() == spec.usage_page && d.usage() == spec.usage
+                && d.interface_number() == spec.interface
+            }
         ).cloned().map(|d| (d, spec)).collect();
         if matched.is_empty() && spec.protocol != Protocol::LogitechG513 {
             matched = api.device_list().filter(|d|
@@ -293,7 +300,7 @@ impl Keyboard {
             let mut access_ok = false;
             if let Ok(device) = info.open_device(&api) {
                 access_ok = true;
-                let kb = Self { device, spec, uid: uid.clone(), serial_number: info.serial_number().map(str::to_owned) };
+                let kb = Self { device, #[cfg(target_os = "windows")] long_device:None, spec, uid: uid.clone(), serial_number: info.serial_number().map(str::to_owned) };
                 if let Ok(read_id) = kb.read_hw_id() {
                     hw_id = read_id;
                 } else if spec.protocol == Protocol::SemitekGk6x {
@@ -312,6 +319,7 @@ impl Keyboard {
                 has_screen: spec.has_screen,
                 has_knob: spec.has_knob,
                 access_ok,
+                can_grant_usb_access: cfg!(target_os="linux"),
                 capabilities: spec.protocol.capabilities(),
             });
         }
@@ -332,12 +340,19 @@ impl Keyboard {
 
         let (info, spec) = chosen;
         let uid = info.path().to_string_lossy().into_owned();
-        let keyboard = Self {
+        #[allow(unused_mut)]
+        let mut keyboard = Self {
             device: info.open_device(&api).map_err(hid_error)?,
+            #[cfg(target_os = "windows")]
+            long_device: None,
             spec,
             uid,
             serial_number: info.serial_number().map(str::to_owned),
         };
+        #[cfg(target_os = "windows")]
+        if spec.protocol == Protocol::LogitechG513 {
+            keyboard.long_device = Some(logitech::open_long_collection(&api,&keyboard.device)?);
+        }
         keyboard.check_id()?;
         Ok(keyboard)
     }
@@ -533,7 +548,7 @@ impl Keyboard {
                 let colors = if light.mode == 13 {
                     self.with_gk6x_state(|st| st.colors.clone())?
                 } else { logitech::effect_colors(light)? };
-                logitech::send_colors(&self.device, &colors)?;
+                logitech::send_colors(self, &colors)?;
                 self.with_gk6x_state(|st| st.lighting = light.clone())?;
                 Ok(light.clone()) // Delivery only, not hardware readback.
             }

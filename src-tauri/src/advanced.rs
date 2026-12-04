@@ -404,7 +404,7 @@ impl Keyboard {
                 if actual!=colors{return Err("Los colores leídos no coinciden. La copia previa está guardada".into());}Ok(actual)
             }
             Protocol::LogitechG513 => {
-                super::logitech::send_colors(&self.device,colors)?;
+                super::logitech::send_colors(self,colors)?;
                 self.with_gk6x_state(|st| {st.colors=colors.to_vec();st.lighting.mode=13;})?;
                 Ok(colors.to_vec())
             }

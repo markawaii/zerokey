@@ -51,6 +51,9 @@ jobs:
       - name: Instalar dependencias frontend (lockfile estricto)
         run: npm ci
 
+      - name: Verificar versiones y tag de publicación
+        run: node scripts/check-release-version.mjs
+
       - name: Verificar tipos Svelte/TypeScript y compilación web
         run: npm run build
 
@@ -134,6 +137,13 @@ jobs:
 
       - name: Instalar dependencias npm
         run: npm ci
+
+      - name: Probar controladores Logitech nativos en Windows sin hardware
+        if: matrix.platform == 'windows'
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked --lib mouse::native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked --lib logitech
 
       - name: Compilar aplicación e instaladores (${{ matrix.bundles }})
         run: npm run tauri -- build --bundles ${{ matrix.bundles }}

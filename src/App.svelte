@@ -319,7 +319,7 @@ async function scanDevices(silent=false){
       else if(!silent)error=t(String(results[0].reason));
       if(results[1].status==='fulfilled'){
         mice=results[1].value.devices;
-        mouseServiceError=results[1].value.present&&!results[1].value.available?(results[1].value.error??'ratbagd is unavailable.'):'';
+        mouseServiceError=results[1].value.error??'';
       }else{mice=[];mouseServiceError=t('Mouse discovery is unavailable. Restart ZeroKey after updating.');}
 
     }else{
@@ -380,7 +380,8 @@ async function openDevice(dev:ConnectedDevice,readOnly=false){
       try{
         virtualMode=false;
         settings=await invoke<Settings>('select_device',{deviceId:dev.id});
-      }catch{
+      }catch(e){
+        if(!dev.can_grant_usb_access)throw e;
         virtualMode=true;
         needsUsbPermission=true;
         pendingDeviceId=dev.id;
@@ -720,8 +721,9 @@ onMount(()=>{
     </div>
 
     <div class="hub-content">
+      {#if error}<p class="panel hub-discovery-error" role="alert">{error}</p>{/if}
       {#if headsetError}<p role="alert">{headsetError}</p>{/if}
-      {#if mouseServiceError}<div class="panel mouse-service-note" role="status"><strong>{t('Logitech mouse detected')}</strong><p>{t('Mouse configuration requires the local ratbagd service on Linux.')}</p><code>Fedora: sudo dnf install libratbag-ratbagd</code><code>Debian / Ubuntu: sudo apt install ratbagd</code><small>{mouseServiceError}</small></div>{/if}
+      {#if mouseServiceError}<div class="panel mouse-service-note" role="status"><strong>{t('Mouse discovery')}</strong><p>{t('Mouse discovery reported a problem. Check the connection and the controller details below.')}</p>{#if mouseServiceError.toLowerCase().includes('ratbag')}<code>Fedora: sudo dnf install libratbag-ratbagd</code><code>Debian / Ubuntu: sudo apt install ratbagd</code>{/if}<small>{mouseServiceError}</small></div>{/if}
 
       {#each deviceSections as deviceSection}
       {@const offline=deviceSection.id==='disconnected'}
@@ -780,7 +782,7 @@ onMount(()=>{
           {/each}
           {#each deviceSection.mice as mouseDevice}
             <button class="hub-card mouse-hub-card" class:offline-card={offline} data-model={mouseDevice.model_id} data-connected={!offline} disabled={busy} onclick={()=>openMouse(mouseDevice,offline)}>
-              <div class="hub-card-top"><span><i class="online-dot" class:offline-dot={offline}></i>{offline?t('Disconnected'):'RATBAGD · HID++'}</span><span>LOGITECH</span></div>
+              <div class="hub-card-top"><span><i class="online-dot" class:offline-dot={offline}></i>{offline?t('Disconnected'):mouseDevice.identity.service_owner.startsWith('hidpp-native-')?'USB · HID++':'RATBAGD · HID++'}</span><span>LOGITECH</span></div>
               <div class="mini-board-wrap"><MouseImage compact color={mouseColor} model={mouseDevice.model_id}/></div>
               <div class="hub-card-label"><span class="hub-name"><i class="online-dot" class:offline-dot={offline}></i>{mouseModelName(mouseDevice)}</span><small>{offline?t('Disconnected'):t('Mouse')}</small></div><div class="capability-chips"><span>DPI</span><span>{t('Botones')}</span><span>{t('Batería')}</span></div>
             </button>

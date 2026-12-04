@@ -25,6 +25,7 @@ export type ConnectedDevice = {
   has_screen: boolean;
   has_knob: boolean;
   access_ok?: boolean;
+  can_grant_usb_access?: boolean;
   capabilities: DeviceCapabilities;
 };
 

@@ -367,3 +367,9 @@ progress::-moz-progress-bar { background: var(--amber); }
   .mouse-button-list > button > span:last-child { gap: 2px; }
   .mouse-button-list small { font-size: 11px; }
 }
+
+.native-mouse-mode { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 24px; flex-shrink: 0; }
+.native-mouse-mode > span { min-width: 0; line-height: 1.5; }
+.native-mouse-mode > button { flex-shrink: 0; }
+
+.hub-discovery-error { padding: 12px 16px; border-color: #ff6b5e55; color: #ffb8b0; }

@@ -4,6 +4,14 @@ export const LOCALE_STORAGE_KEY = 'zerokey.language';
 // Spanish source messages and their English equivalents. Device names,
 // physical key legends and user-provided filenames are left unchanged.
 export const messages: Record<string, string> = {
+  "Ajustes del ratón confirmados mediante HID++ nativo.": "Mouse settings confirmed through native HID++.",
+  "Ajuste anterior confirmado mediante HID++ nativo.": "Previous mouse setting confirmed through native HID++.",
+  "HID++ nativo controla los ajustes de la memoria integrada del ratón.": "Native HID++ controls the settings in the mouse onboard memory.",
+  "Activa la memoria integrada para configurar este ratón. Esto cambia su modo de configuración; se conservan los perfiles existentes.": "Enable onboard memory to configure this mouse. This changes its configuration mode; existing profiles are kept.",
+  "Usar modo del equipo": "Use host mode",
+  "Activar memoria integrada": "Enable onboard memory",
+  "Detección de ratones": "Mouse discovery",
+  "La detección del ratón encontró un problema. Comprueba la conexión y los detalles del controlador indicados abajo.": "Mouse discovery reported a problem. Check the connection and the controller details below.",
   "Iluminación enviada sin lectura de confirmación del hardware.": "Lighting sent without hardware readback.",
   "Colores enviados sin lectura de confirmación del hardware.": "Colors sent without hardware readback.",
   "La lectura de configuración de este teclado aún no está implementada": "Configuration readback is not implemented for this keyboard",
