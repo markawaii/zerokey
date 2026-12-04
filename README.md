@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src-tauri/icons/icon.png" width="112" height="112" alt="Logo de ZeroKey: un teclado verde sobre fondo oscuro">
+  <img src="src-tauri/icons/icon.png" width="112" height="112" alt="Logo de ZeroKey: una tecla oscura con una Z ámbar">
 </p>
 
 <h1 align="center">ZeroKey</h1>

@@ -1,4 +1,6 @@
 <script lang="ts">
+import appIcon from '../app-icon.svg';
+import ConsoleIcon from './ConsoleIcon.svelte';
 import LogitechKeyboardImage from './LogitechKeyboardImage.svelte';
 import {onMount, tick} from 'svelte';
 import {version as appVersion} from '../package.json';
@@ -691,9 +693,9 @@ onMount(()=>{
 <svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):view==='headset'?(selectedHeadset?.name??'HyperX'):view==='mouse'?(selectedMouse?.name??'Superlight'):(settings?.model_name??t("Configurador"))}</title></svelte:head>
 
 <header class="console-bar">
-  <button class="console-logo" onclick={backToHub} disabled={busy||recording} aria-label={t('Mis dispositivos')} title={'ZeroKey v'+appVersion}><span>ZK</span><small class="console-version">v{appVersion}</small></button>
+  <button class="console-logo" onclick={backToHub} disabled={busy||recording} aria-label={t('Mis dispositivos')} title={'ZeroKey v'+appVersion}><img src={appIcon} alt="" width="26" height="26"/><small class="console-version">v{appVersion}</small></button>
   <nav bind:this={deviceTabs} class="console-tabs" aria-label={t('Dispositivos')}>
-    <button class:current={view==='hub'} aria-current={view==='hub'?'page':undefined} onclick={backToHub} disabled={busy||recording}>⊞ HUB <small>{devices.length+mice.length+headsets.length}</small></button>
+    <button class:current={view==='hub'} aria-current={view==='hub'?'page':undefined} onclick={backToHub} disabled={busy||recording}><ConsoleIcon name="hub" size={15}/> HUB <small>{devices.length+mice.length+headsets.length}</small></button>
     {#each devices as dev}
       <button class:current={view==='workspace'&&settings?.device_uid===dev.id} disabled={busy||recording} onclick={()=>openDevice(dev)}><i class="online-dot"></i>{dev.name}<small>{dev.usb_id}</small></button>
     {/each}
@@ -711,8 +713,11 @@ onMount(()=>{
 
 {#if view === 'hub'}
   <div class="hub-shell">
-    <div class="hub-stage-head"><h1>{t('Mis dispositivos')}</h1><span class="console-caption">{devices.length+mice.length+headsets.length} {t('conectados')}</span><span class="hub-mode">{urlPreview?t('Vista previa: datos de ejemplo.'):t('Configuración local de dispositivos')}</span></div>
-    <div class="hub-toolbar"><span class="console-caption">{t('Selecciona un dispositivo para configurar')}</span><label class="hub-search"><span aria-hidden="true">/</span><input type="search" bind:value={deviceSearch} aria-label={t('Search devices')} placeholder={t('Search devices')} autocomplete="off"/></label></div>
+    <div class="hub-stage-head">
+      <h1>{t('Mis dispositivos')}</h1>
+      <span class="console-caption">{devices.length+mice.length+headsets.length} {t('conectados')}</span>
+      <label class="hub-search"><ConsoleIcon name="search" size={16}/><input type="search" bind:value={deviceSearch} aria-label={t('Search devices')} placeholder={t('Search devices')} autocomplete="off"/></label>
+    </div>
 
     <div class="hub-content">
       {#if headsetError}<p role="alert">{headsetError}</p>{/if}
@@ -797,38 +802,18 @@ onMount(()=>{
 {:else}
 <div class="shell">
   <aside>
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
-          <path d="M4 7h16M4 17h16M7 7l10 10" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </span>
-      <strong>ZERO<span>KEY</span></strong>
-    </div>
 
-    <button class="device-switch-btn" onclick={backToHub} disabled={busy||recording} title={t("Cambiar de teclado")}>
-      <span class="back-arrow">‹</span>
+    <button class="device-switch-btn" onclick={backToHub} disabled={busy||recording} aria-label={t("Cambiar de teclado")} title={t("Cambiar de teclado")}>
+      <span class="back-arrow"><ConsoleIcon name="arrow-left"/></span>
       <i class="online-dot" class:offline-dot={virtualMode||offlineMode}></i>
       <strong>{settings?.model_name??t("Dispositivos")}</strong>
     </button>
 
     <nav aria-label={t("Personalización")}>
       {#each tabs as tab}
-        <button aria-label={t(tab.label)} aria-current={section===tab.id?'page':undefined} class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?t("Esta función todavía no está implementada para este teclado"):t(tab.label??'')} onclick={()=>navigate(tab.id)}>
-          <span class="nav-icon" aria-hidden="true">
-            {#if tab.id==='keys'}
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 8h2M11 8h2M15 8h2M7 12h2M11 12h6M7 16h10" stroke-linecap="round"/></svg>
-            {:else if tab.id==='lighting'}
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" stroke-linecap="round"/></svg>
-            {:else if tab.id==='macros'}
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h4l3-7 4 14 3-7h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            {:else if tab.id==='screen'}
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15l2.5-3 2 2.5 3.5-4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="9" r="1"/></svg>
-            {:else}
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-            {/if}
-          </span>
-          <span>{t(tab.label??'')}</span>
+        <button aria-label={t(tab.label)} aria-current={section===tab.id?'page':undefined} class:active={section===tab.id} disabled={busy||recording||!canUseSection(capabilities,tab.id)} title={!canUseSection(capabilities,tab.id)?t("Esta función todavía no está implementada para este teclado"):undefined} onclick={()=>navigate(tab.id)}>
+          <span class="nav-icon" aria-hidden="true"><ConsoleIcon name={tab.id==='keys'?'keyboard':tab.id==='lighting'?'lighting':tab.id==='macros'?'macros':tab.id==='screen'?'screen':'device'}/></span>
+          <span class="rail-label">{t(tab.label??'')}</span>
           {#if section===tab.id}<b></b>{/if}
         </button>
       {/each}
@@ -898,12 +883,13 @@ onMount(()=>{
       {/if}
     </div>
 
-    <fieldset class="device-settings" class:console-editor={section==='lighting'||section==='keys'} disabled={offlineMode} aria-label={t('Device settings')}>
+    <fieldset class="device-settings" class:console-editor={section==='lighting'||section==='keys'} class:console-macros={section==='macros'} class:console-screen={section==='screen'} disabled={offlineMode} aria-label={t('Device settings')}>
 
     {#if section==='lighting'||section==='keys'}
       <section
         class="keyboard-card"
         class:stealth-board={stealthCaps}
+        class:assignments={section==='keys'}
         class:effect-wave={section==='lighting'&&lightTab==='effects'&&[3,4,5,10,11,12,15].includes(mode)}
         class:effect-breathe={section==='lighting'&&lightTab==='effects'&&[2,6,16,17,18].includes(mode)}
         style:--board-brightness={section==='lighting'&&lightTab==='effects'?0.25+(brightness/4)*0.75:1}
@@ -1234,40 +1220,18 @@ onMount(()=>{
       </section>
 
     {:else if section==='macros'}
-      <div class="macro-toolbar panel">
-        <div>
-          <label for="macro-slot">{t("Ranura")}</label>
-          <select id="macro-slot" bind:value={macroIndex} disabled={busy||recording} onchange={()=>run(loadSection)}>
-            {#each Array.from({length:50},(_,i)=>i) as i}
-              <option value={i}>Macro {String(i+1).padStart(2,'0')}</option>
-            {/each}
-          </select>
-        </div>
-        <div>
-          <label for="repeat">{t("Repeticiones")}</label>
-          <input id="repeat" type="number" min="1" max="65535" bind:value={repeat} disabled={busy||recording}/>
-        </div>
-        <div class="memory">
-          <strong>{macroBytes} <span>/ 256 B</span></strong>
-          <progress value={macroBytes} max="256" aria-label={t("Memoria utilizada por la macro")}></progress>
-        </div>
-        <button class="button secondary" disabled={busy||recording} onclick={()=>{events=[];macroEditable=true;}}>{t("Limpiar")}</button>
-      </div>
-
-      {#if !macroEditable}
-        <div class="notice error">{t("Macro con formato nativo. Usa Limpiar para reemplazarla.")}</div>
-      {/if}
-
-      <section class="panel">
+      <div class="macro-workspace">
+      <section class="panel macro-sequence">
+        <div class="console-panel-heading"><h2>{t('Secuencia de eventos')}</h2><span>{events.length} {t('eventos')} · {events.reduce((sum,event)=>sum+event.delay,0)} ms</span></div>
         <div class="macro-record-bar">
           <button
-            class="button"
+            class="button record-button"
             class:recording
             disabled={busy||!settings||!macroEditable}
             onpointerdown={e=>{if(recording)e.preventDefault();}}
             onclick={()=>{if(recording)stopRecording();else{recording=true;recordTime=performance.now();document.getElementById('record-area')?.focus();}}}
           >
-            {recording?t("■ Detener"):t("● Grabar teclas")}
+            <ConsoleIcon name={recording?'stop':'record'} size={16}/>{recording?t("Detener"):t("Grabar teclas")}
           </button>
           <input
             id="record-area"
@@ -1284,7 +1248,7 @@ onMount(()=>{
             <select aria-label={t("Tecla para añadir a la macro")} bind:value={newKey} disabled={recording||busy||!macroEditable}>
               {#each keyOptions as k}<option value={k.id}>{t(k.label??'')}</option>{/each}
             </select>
-            <button class="button secondary" disabled={recording||busy||!settings||!macroEditable} onclick={addKeystroke}>{t("+ Añadir")}</button>
+            <button class="button secondary" disabled={recording||busy||!settings||!macroEditable} onclick={addKeystroke}><ConsoleIcon name="plus" size={16}/>{t("Añadir evento")}</button>
           </div>
         </div>
 
@@ -1309,7 +1273,7 @@ onMount(()=>{
                   <option value={false}>{t("Soltar ↑")}</option>
                 </select>
                 <input type="number" min="0" max="65535" aria-label={t("Espera evento ")+(i+1)} bind:value={e.delay} disabled={recording||busy||!macroEditable}/>
-                <button class="icon-button danger" aria-label={t("Eliminar evento ")+(i+1)} disabled={recording||busy||!macroEditable} onclick={()=>events=events.filter((_,j)=>j!==i)}>×</button>
+                <button class="icon-button danger" aria-label={t("Eliminar evento ")+(i+1)} disabled={recording||busy||!macroEditable} onclick={()=>events=events.filter((_,j)=>j!==i)}><ConsoleIcon name="close" size={16}/></button>
               </div>
             {/each}
           </div>
@@ -1319,32 +1283,29 @@ onMount(()=>{
           </div>
         {/if}
 
+      </section>
+
+      <section class="panel macro-inspector">
+        <div class="inspector-fields">
+          <h2 class="console-caption">{t('Configuración de macro')}</h2>
+          <div><label for="macro-slot">{t('Ranura')}</label><select id="macro-slot" bind:value={macroIndex} disabled={busy||recording} onchange={()=>run(loadSection)}>{#each Array.from({length:50},(_,i)=>i) as i}<option value={i}>Macro {String(i+1).padStart(2,'0')}</option>{/each}</select></div>
+          <div><label for="repeat">{t('Repeticiones')}</label><input id="repeat" type="number" min="1" max="65535" bind:value={repeat} disabled={busy||recording}/></div>
+          <div class="memory"><label for="macro-memory">{t('Memoria utilizada por la macro')}</label><strong>{macroBytes} <span>/ 256 B</span></strong><progress id="macro-memory" value={macroBytes} max="256" aria-label={t('Memoria utilizada por la macro')}></progress></div>
+          {#if !macroEditable}<div class="notice error">{t('Macro con formato nativo. Usa Limpiar para reemplazarla.')}</div>{/if}
+        </div>
         <div class="panel-actions">
           <button class="button secondary" disabled={busy||recording||!settings||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>
           <button class="button primary" disabled={!settings||busy||recording||!macroEditable||macroBytes>256} onclick={saveMacro}>
             {busy?t("Guardando…"):t("Guardar macro en el teclado")}
           </button>
         </div>
+
+        <button class="button secondary" disabled={busy||recording} onclick={()=>{events=[];macroEditable=true;}}>{t('Limpiar')}</button>
       </section>
+      </div>
 
     {:else if section==='screen'&&hasScreen}
-      <section class="panel screen-library" aria-label={t('Imágenes por ranura')}>
-        <h2>{t('Imagen y GIF del teclado')}</h2>
-        <p>{t('Copias locales de los envíos completados desde ZeroKey. No es una lectura de la memoria del teclado.')}</p>
-        <div class="screen-slots">
-          {#each [0,1] as slot}
-            {@const image=screenImages.find(image=>image.slot===slot)}
-            <button class="screen-slot" class:chosen={screenSlot===slot} disabled={busy} aria-pressed={screenSlot===slot} aria-label={t('Ver ')+screenSlotName(slot)} onclick={()=>selectScreenSlot(slot)}>
-              <span class="slot-thumbnail">
-                {#if image?.thumbnail_png.length}<img src={thumbnailSource(image.thumbnail_png)} alt=""/>{:else}<span aria-hidden="true">▧</span>{/if}
-              </span>
-              <strong>{screenSlotName(slot)}</strong>
-              <small>{image?.name||t('Sin registro local')}</small>
-            </button>
-          {/each}
-        </div>
-      </section>
-      <div class="screen-grid">
+      <div class="screen-workspace"><div class="screen-stage">
         <section class="panel screen-preview">
           <div class="screen-housing">
             <div class="screen-display" class:has-image={!!screenPreviewUrl}>
@@ -1365,12 +1326,31 @@ onMount(()=>{
           <button class="button secondary compact" disabled={!settings||busy} onclick={clock}>{t("Sincronizar reloj")}</button>
         </section>
 
-        <section class="panel">
+      <section class="panel screen-library" aria-label={t('Imágenes por ranura')}>
+        <h2>{t('Imagen y GIF del teclado')}</h2>
+        <p>{t('Copias locales de los envíos completados desde ZeroKey. No es una lectura de la memoria del teclado.')}</p>
+        <div class="screen-slots">
+          {#each [0,1] as slot}
+            {@const image=screenImages.find(image=>image.slot===slot)}
+            <button class="screen-slot" class:chosen={screenSlot===slot} disabled={busy} aria-pressed={screenSlot===slot} aria-label={t('Ver ')+screenSlotName(slot)} onclick={()=>selectScreenSlot(slot)}>
+              <span class="slot-thumbnail">
+                {#if image?.thumbnail_png.length}<img src={thumbnailSource(image.thumbnail_png)} alt=""/>{:else}<ConsoleIcon name="image" size={24}/>{/if}
+              </span>
+              <strong>{screenSlotName(slot)}</strong>
+              <small>{image?.name||t('Sin registro local')}</small>
+            </button>
+          {/each}
+        </div>
           <label class="file-drop" for="screen-file">
-            <span>↥</span>
+            <span class="file-drop-icon" aria-hidden="true"><ConsoleIcon name="upload" size={24}/></span>
             <strong>{screenName||t("Seleccionar PNG, JPG o GIF (máx. 5 MB)")}</strong>
           </label>
           <input id="screen-file" class="file-input" type="file" accept="image/png,image/jpeg,image/gif" disabled={busy} onchange={chooseFile}/>
+      </section>
+      </div>
+        <section class="panel screen-inspector"><h2 class="console-caption">{t('Encuadre y transmisión')}</h2>
+          <div class="screen-inspector-fields">
+          {#if !screenUrl}<p class="inspector-hint">{t('Selecciona una imagen para ajustar el encuadre.')}</p>{/if}
           {#if screenUrl}
             <fieldset class="screen-adjustments" disabled={busy}>
               <legend>{t("Encuadre de la imagen")}</legend>
@@ -1403,6 +1383,7 @@ onMount(()=>{
               <input id="frame-delay" type="number" min="1" max="255" bind:value={frameDelay} disabled={busy||screenSlot===0}/>
             </div>
           </div>
+          </div>
           {#if uploading}
             <progress value={progress} max="100" aria-label={t("Progreso del envío a pantalla")}></progress>
           {/if}
@@ -1416,9 +1397,9 @@ onMount(()=>{
 
     {:else}
       <div class="device-grid">
-        <section class="panel">
+        <section class="panel device-identity">
           <h2>Hardware</h2>
-          {#if isG513}<div class="device-pedestal"><LogitechKeyboardImage/></div>{/if}
+          {#if keyboardCovers[activeSpec.model_id]}<div class="device-pedestal">{#if isG513}<LogitechKeyboardImage/>{:else}<img src={keyboardCovers[activeSpec.model_id]} alt={settings?.model_name??activeSpec.name}/>{/if}</div>{/if}
           <dl>
             <div><dt>{t("Modelo")}</dt><dd>{settings?`${settings.vendor} ${settings.model_name}`:'Attack Shark X85 Pro'}</dd></div>
             <div><dt>Firmware</dt><dd class="mono">{settings?.firmware??'—'}</dd></div>
@@ -1426,6 +1407,9 @@ onMount(()=>{
             <div><dt>Debounce</dt><dd class="mono">{isG513?'—':(settings?.debounce??'—')+' ms'}</dd></div>
             <div><dt>ID / USB</dt><dd class="mono">{settings?`${settings.usb_id} · ID ${settings.device_id}`:'3151:4015 · ID 1724'}</dd></div>
           </dl>
+          <div class="device-capabilities"><h3>{t('Funciones del dispositivo')}</h3>
+            {#each [{label:'Lectura de configuración',supported:capabilities.lighting_readback},{label:'Teclas',supported:capabilities.key_remapping},{label:'Macros',supported:capabilities.macros},{label:'Pantalla',supported:hasScreen}] as capability}<div><span>{t(capability.label)}</span><span class:available={capability.supported}>{t(capability.supported?'Disponible':'No disponible')}</span></div>{/each}
+          </div>
         </section>
 
         <section class="panel device-actions-card">

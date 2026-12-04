@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConsoleIcon from './ConsoleIcon.svelte';
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import {translate, type Locale} from './i18n';
@@ -49,11 +50,11 @@ onMount(()=>{void load(true);});
 </script>
 
 <button class="app-settings-btn" aria-label={t('Configuración de la aplicación')} title={t('Configuración de la aplicación')} onclick={open}>
- <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 3-.7 2.5-2.4 1-2.3-.6-1.5 2.6L4 10.4v3.2l-1.9 1.9 1.5 2.6 2.3-.6 2.4 1L9 21h6l.7-2.5 2.4-1 2.3.6 1.5-2.6-1.9-1.9v-3.2l1.9-1.9-1.5-2.6-2.3.6-2.4-1L15 3Z"/><circle cx="12" cy="12" r="3"/></svg>
+ <ConsoleIcon name="settings"/>
 </button>
 <dialog class="desktop-preferences" bind:this={dialog} oncancel={cancel} aria-labelledby="desktop-preferences-title" aria-describedby="desktop-preferences-description">
  <form onsubmit={event=>{event.preventDefault();void save();}}>
-  <div class="preferences-heading"><span class="console-caption">ZEROKEY · {t('Escritorio')}</span>{#if !firstRun}<button type="button" class="preferences-close" aria-label={t('Cerrar configuración')} disabled={saving} onclick={()=>opened=false}>×</button>{/if}</div>
+  <div class="preferences-heading"><span class="console-caption">ZEROKEY · {t('Escritorio')}</span>{#if !firstRun}<button type="button" class="preferences-close" aria-label={t('Cerrar configuración')} disabled={saving} onclick={()=>opened=false}><ConsoleIcon name="close" size={16}/></button>{/if}</div>
   <h2 id="desktop-preferences-title">{t(firstRun?'¿Cómo quieres usar ZeroKey?':'Configuración de la aplicación')}</h2>
   <p id="desktop-preferences-description">{t(firstRun?'Elige cómo se comporta la aplicación. Ambas opciones están desactivadas por defecto.':'Personaliza el cierre de la ventana y el inicio de sesión.')}</p>
   {#if !desktop}<p class="preferences-preview" role="note">{t('Vista previa: estas opciones no modifican el inicio del sistema ni crean un icono real.')}</p>{/if}
@@ -86,9 +87,9 @@ fieldset{border:0;padding:0;margin:24px 0 16px;display:flex;flex-direction:colum
 .preferences-option>span{font-family:inherit;float:none;display:flex;flex-direction:column;gap:7px;flex:1}
 .preferences-option strong{font-size:14px;font-weight:500;color:var(--text)}
 .preferences-option small{font-size:12px;font-weight:400;line-height:1.6;color:var(--muted)}
-.desktop-preferences input[type="checkbox"]{appearance:none;flex:none;width:36px;height:20px;border:1px solid var(--border-bright);background:var(--surface-elevated);border-radius:12px;position:relative;cursor:pointer}
-input[type="checkbox"]::before{content:'';position:absolute;width:12px;height:12px;left:3px;top:3px;background:var(--muted);border-radius:50%;transition:transform .15s}
-input[type="checkbox"]:checked{background:var(--amber);border-color:var(--amber)}input[type="checkbox"]:checked::before{background:var(--bg);transform:translateX(16px)}
+.desktop-preferences input[type="checkbox"]{appearance:none;flex:none;width:44px;height:26px;border:1px solid var(--border-bright);background:var(--surface-elevated);border-radius:12px;position:relative;cursor:pointer}
+input[type="checkbox"]::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:var(--muted);border-radius:50%;transition:transform .15s}
+input[type="checkbox"]:checked{background:var(--amber);border-color:var(--amber)}input[type="checkbox"]:checked::before{background:var(--bg);transform:translateX(18px)}
 .preferences-preview,.preferences-warning,.preferences-error{padding:12px;border:1px solid var(--border-bright);margin-top:16px;font-size:12px}
 .preferences-error{border-color:var(--danger)}.preferences-error p{color:var(--danger);overflow-wrap:anywhere}.preferences-error button{margin-top:12px}
 .preferences-footnote{font-size:12px}.preferences-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}

@@ -64,8 +64,8 @@ test('permission recovery uses structured errors and language selection persists
  await expect(page.getByRole('button',{name:'Enable USB access'})).toBeVisible();
  await page.getByRole('button',{name:'Enable USB access'}).click();
  await expect(page.getByRole('button',{name:'Enable USB access'})).toHaveCount(0);
- await page.getByRole('combobox').selectOption('es');await expect(page.locator('header h1')).toHaveText('Dispositivo');
- await page.getByTitle('Cambiar de dispositivo').click();await expect(page.getByRole('combobox')).toHaveValue('es');
+ await page.getByRole('combobox',{name:'App language'}).click();await page.getByRole('option',{name:'Español',exact:true}).click();await expect(page.locator('header h1')).toHaveText('Dispositivo');
+ await page.getByTitle('Cambiar de dispositivo').click();await expect(page.getByRole('combobox')).toHaveText('Español');
 });
 test('leaving while the monitor starts still releases the returned session',async({healthyPage:page})=>{
  await installHeadset(page,false,1000);await page.goto('/');await page.locator('[data-model="hyperx-cloud-flight-s"]').click();
@@ -135,7 +135,7 @@ test('sound adjustments live in a separate section and save, restore and apply a
 for(const viewport of [{width:1060,height:600},{width:1180,height:820}]){
  test(`headset sections keep the header visible at ${viewport.width}px`,async({healthyPage:page},testInfo)=>{
   await page.setViewportSize(viewport);await installHeadset(page);await page.goto('/');await page.locator('[data-model="hyperx-cloud-flight-s"]').click();
-  await page.getByRole('combobox').selectOption('es');
+  await page.getByRole('combobox',{name:'App language'}).click();await page.getByRole('option',{name:'Español',exact:true}).click();
   await page.locator('aside nav').getByRole('button',{name:'Ajustes de sonido',exact:true}).click();
   await expect(page.getByLabel('Balance izquierda / derecha')).toBeVisible();await expect(page.locator('.headset-overview')).toHaveCount(0);
   const balance=page.getByLabel('Balance izquierda / derecha');await balance.focus();await balance.press('Home');

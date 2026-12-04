@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConsoleIcon from './ConsoleIcon.svelte';
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import MouseImage from './MouseImage.svelte';
@@ -90,11 +91,10 @@ onMount(()=>{
 </script>
 <div class="shell mouse-workspace">
   <aside>
-    <div class="brand"><span class="brand-mark" aria-hidden="true">Z</span><strong>ZERO<span>KEY</span></strong></div>
-    <button class="device-switch-btn" disabled={busy} onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><i class="online-dot" class:offline-dot={!connected}></i><strong>{mouseModelName(currentDevice)}</strong></button>
+    <button class="device-switch-btn" disabled={busy} onclick={onback} aria-label={t('Switch device')} title={t('Switch device')}><span class="back-arrow"><ConsoleIcon name="arrow-left"/></span><i class="online-dot" class:offline-dot={!connected}></i><strong>{mouseModelName(currentDevice)}</strong></button>
     <nav aria-label={t('Customization')}>
       {#each [{id:'performance',label:'Performance'},{id:'buttons',label:'Buttons'},{id:'device',label:'Device'}] as tab}
-        <button aria-label={t(tab.label)} title={t(tab.label)} class:active={section===tab.id} disabled={busy} onclick={()=>{section=tab.id as typeof section;}}><span class="nav-icon" aria-hidden="true">{tab.id==='performance'?'◎':tab.id==='buttons'?'⌁':'⚙'}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>
+        <button aria-label={t(tab.label)} class:active={section===tab.id} disabled={busy} onclick={()=>{section=tab.id as typeof section;}}><span class="nav-icon" aria-hidden="true"><ConsoleIcon name={tab.id==='performance'?'performance':tab.id==='buttons'?'buttons':'device'}/></span><span class="rail-label">{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>
       {/each}
     </nav>
   </aside>

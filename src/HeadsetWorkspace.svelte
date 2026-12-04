@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConsoleIcon from './ConsoleIcon.svelte';
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import HeadsetImage from './HeadsetImage.svelte';
@@ -11,7 +12,7 @@ let {device,locale=$bindable('en'),onback,preview=false}:{device:Headset;locale:
 let snapshot=$state<HeadsetSnapshot|null>(null),busy=$state(false),error=$state(''),clock=$state(Date.now()),hardwareBusy=$state(false),hardwareError=$state<{code:string;detail:string}|null>(null);
 let demoPrevious:boolean|null=null;
 let section=$state<'device'|'sound'|'details'>('device'),previewDsp=$state<DspState|null>(null);
-const tabs=[{id:'device',label:'Dispositivo',icon:'⚙'},{id:'sound',label:'Ajustes de sonido',icon:'♫'},{id:'details',label:'Detalles del estado',icon:'◉'}] as const;
+const tabs=[{id:'device',label:'Dispositivo'},{id:'sound',label:'Ajustes de sonido'},{id:'details',label:'Detalles del estado'}] as const;
 const heading=$derived(t(tabs.find(tab=>tab.id===section)!.label));
 let content:HTMLDivElement;
 function selectSection(next:typeof section){section=next;if(content)content.scrollTop=0;}
@@ -66,10 +67,9 @@ onMount(()=>{
 </script>
 <div class="shell headset-workspace">
  <aside>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">Z</span><strong>ZERO<span>KEY</span></strong></div>
-  <button class="device-switch-btn" onclick={onback} title={t('Switch device')}><span class="back-arrow">‹</span><strong>{t('Mis dispositivos')}</strong></button>
+  <button class="device-switch-btn" onclick={onback} aria-label={t('Switch device')} title={t('Switch device')}><span class="back-arrow"><ConsoleIcon name="arrow-left"/></span><strong>{t('Mis dispositivos')}</strong></button>
   <nav aria-label={t('Audífono')}>
-   {#each tabs as tab}<button aria-label={t(tab.label)} title={t(tab.label)} class:active={section===tab.id} aria-current={section===tab.id?'page':undefined} onclick={()=>selectSection(tab.id)}><span class="nav-icon" aria-hidden="true">{tab.icon}</span><span>{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>{/each}
+   {#each tabs as tab}<button aria-label={t(tab.label)} class:active={section===tab.id} aria-current={section===tab.id?'page':undefined} onclick={()=>selectSection(tab.id)}><span class="nav-icon" aria-hidden="true"><ConsoleIcon name={tab.id==='sound'?'sound':tab.id==='details'?'status':'device'}/></span><span class="rail-label">{t(tab.label)}</span>{#if section===tab.id}<b></b>{/if}</button>{/each}
   </nav>
 
  </aside>

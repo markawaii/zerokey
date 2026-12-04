@@ -33,7 +33,8 @@
     ],
     "resources": {
       "../third-party/gohyper-LICENSE.txt": "licenses/gohyper-LICENSE.txt",
-      "../third-party/hyperx-cloud-flight-s-macos-LICENSE.txt": "licenses/hyperx-cloud-flight-s-macos-LICENSE.txt"
+      "../third-party/hyperx-cloud-flight-s-macos-LICENSE.txt": "licenses/hyperx-cloud-flight-s-macos-LICENSE.txt",
+      "../src/assets/fonts/LICENSE.txt": "licenses/IBM-Plex-LICENSE.txt"
     },
     "shortDescription": "Configuración local sin telemetría para teclados mecánicos",
     "category": "Utility",

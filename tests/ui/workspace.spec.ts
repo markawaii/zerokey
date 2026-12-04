@@ -33,10 +33,11 @@ for(const width of [1060,1180,1440]) {
 
 test('language selection persists after reloading',async({healthyPage:page})=>{
   await page.goto('/?preview=1');
-  await page.getByRole('combobox',{name:'App language'}).selectOption('es');
+  await page.getByRole('combobox',{name:'App language'}).click();
+  await page.getByRole('option',{name:'Español',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('lang','es');
   await page.reload();
-  await expect(page.getByRole('combobox',{name:'Idioma de la aplicación'})).toHaveValue('es');
+  await expect(page.getByRole('combobox',{name:'Idioma de la aplicación'})).toHaveText('Español');
   await page.locator('[data-model="x85-pro"]').click();
   await expect(page.locator('main > header h1')).toHaveText('Iluminación');
 });
