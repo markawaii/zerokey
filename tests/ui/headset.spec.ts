@@ -64,8 +64,8 @@ test('permission recovery uses structured errors and language selection persists
  await expect(page.getByRole('button',{name:'Enable USB access'})).toBeVisible();
  await page.getByRole('button',{name:'Enable USB access'}).click();
  await expect(page.getByRole('button',{name:'Enable USB access'})).toHaveCount(0);
- await page.getByRole('combobox',{name:'App language'}).click();await page.getByRole('option',{name:'Español',exact:true}).click();await expect(page.locator('header h1')).toHaveText('Dispositivo');
- await page.getByTitle('Cambiar de dispositivo').click();await expect(page.getByRole('combobox')).toHaveText('Español');
+ await page.getByRole('button',{name:'App settings'}).click();await page.getByRole('combobox',{name:'App language'}).click();await page.getByRole('option',{name:'Español',exact:true}).click();await page.getByRole('button',{name:'Cerrar configuración'}).click();await expect(page.locator('header h1')).toHaveText('Dispositivo');
+ await page.getByTitle('Cambiar de dispositivo').click();await page.getByRole('button',{name:'Configuración de la aplicación'}).click();await expect(page.getByRole('combobox',{name:'Idioma de la aplicación'})).toHaveText('Español');
 });
 test('leaving while the monitor starts still releases the returned session',async({healthyPage:page})=>{
  await installHeadset(page,false,1000);await page.goto('/');await page.locator('[data-model="hyperx-cloud-flight-s"]').click();
@@ -90,7 +90,7 @@ test('audio controls target only the selected endpoint and reflect external chan
 test('missing audio service provides an error without fake or writable controls',async({healthyPage:page})=>{
  await installHeadset(page);await page.goto('/');await page.locator('[data-model="hyperx-cloud-flight-s"]').click();
  await page.evaluate(()=>{(window as any).headsetTest.audio={outputs:[],inputs:[],error:{code:'missing_pactl',detail:'pactl unavailable'}};});
- await expect(page.getByRole('alert')).toContainText('Audio control component is missing');
+ await expect(page.getByRole('alertdialog')).toContainText('Audio control component is missing');
  await expect(page.getByRole('slider')).toHaveCount(0);
 });
 
@@ -99,9 +99,9 @@ test('an unconfirmed write remains visible after a successful status refresh',as
  await expect(page.getByRole('switch',{name:'Headset output',exact:true})).toBeVisible();
  await page.evaluate(()=>{(window as any).headsetTest.applyError={code:'unconfirmed',detail:'Synthetic readback mismatch'};});
  await page.getByRole('switch',{name:'Headset output',exact:true}).click();
- await expect(page.getByRole('alert')).toContainText('The system did not confirm the audio change');
+ await expect(page.getByRole('alertdialog')).toContainText('The system did not confirm the audio change');
  await expect.poll(()=>page.evaluate(()=>(window as any).headsetTest.calls.filter((c:any)=>c.cmd==='headset_audio').length)).toBeGreaterThan(1);
- await expect(page.getByRole('alert')).toContainText('The system did not confirm the audio change');
+ await expect(page.getByRole('alertdialog')).toContainText('The system did not confirm the audio change');
 });
 
 test('7.1 switch confirms, undoes and exposes failures without optimistic state',async({healthyPage:page})=>{
@@ -113,7 +113,7 @@ test('7.1 switch confirms, undoes and exposes failures without optimistic state'
  await page.getByRole('button',{name:'Undo 7.1 change'}).click();await expect(toggle).toHaveAttribute('aria-checked','false');
  await expect(page.getByRole('button',{name:'Undo 7.1 change'})).toHaveCount(0);
  await page.evaluate(()=>{(window as any).headsetTest.applyError={code:'restored',detail:'Synthetic failure, previous state restored'};});
- await toggle.click();await expect(page.getByRole('alert')).toContainText('7.1 change failed. The previous state was restored.');
+ await toggle.click();await expect(page.getByRole('alertdialog')).toContainText('7.1 change failed. The previous state was restored.');
  await expect(toggle).toHaveAttribute('aria-checked','false');
 });
 
@@ -135,7 +135,7 @@ test('sound adjustments live in a separate section and save, restore and apply a
 for(const viewport of [{width:1060,height:600},{width:1180,height:820}]){
  test(`headset sections keep the header visible at ${viewport.width}px`,async({healthyPage:page},testInfo)=>{
   await page.setViewportSize(viewport);await installHeadset(page);await page.goto('/');await page.locator('[data-model="hyperx-cloud-flight-s"]').click();
-  await page.getByRole('combobox',{name:'App language'}).click();await page.getByRole('option',{name:'Español',exact:true}).click();
+  await page.getByRole('button',{name:'App settings'}).click();await page.getByRole('combobox',{name:'App language'}).click();await page.getByRole('option',{name:'Español',exact:true}).click();await page.getByRole('button',{name:'Cerrar configuración'}).click();
   await page.locator('aside nav').getByRole('button',{name:'Ajustes de sonido',exact:true}).click();
   await expect(page.getByLabel('Balance izquierda / derecha')).toBeVisible();await expect(page.locator('.headset-overview')).toHaveCount(0);
   const balance=page.getByLabel('Balance izquierda / derecha');await balance.focus();await balance.press('Home');

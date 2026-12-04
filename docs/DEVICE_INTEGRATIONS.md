@@ -8,7 +8,7 @@ Estas integraciones son experimentales, implementadas a partir de protocolos pú
 | --- | --- | --- | --- |
 | Logitech G903 | ratbag `usb:046d:c086:0` (USB), `usb:046d:4067:0` (inalámbrico) | Linux con ratbagd API 2; Windows con HID++ nativo: DPI, frecuencia, perfiles, botones/atajos, batería y recuperación según capacidades informadas | Prueba física de cada conexión, botones instalados, DPI, persistencia y restauración |
 | Logitech G903 HERO | ratbag `usb:046d:c091:0`, `usb:046d:4087:0` | Linux con ratbagd y Windows con HID++ nativo; identidad separada del G903 original | Misma validación física, por revisión |
-| Logitech G513 | USB `046d:c33c` | Linux y Windows, HID directo: apagado, RGB estático con brillo y RGB por tecla; distribución ANSI de 104 teclas | Prueba física del endpoint y RGB, revisión/firmware, variantes ISO; validación física de las colecciones HID de Windows |
+| Logitech G513 | USB `046d:c33c` | Linux y Windows, HID directo: apagado, RGB estático con brillo y RGB por tecla; distribución ANSI de 104 teclas o ISO española/latinoamericana de 105 teclas elegida por el usuario | Prueba física del endpoint y RGB, revisión/firmware, variantes ISO y sus LED; validación física de las colecciones HID de Windows |
 
 El G513 no implementa remapeo, macros, perfiles, efectos animados, lectura de configuración, copias, deshacer ni restauración. No se escriben firmware ni efectos de inicio. Los colores y ajustes mostrados son un estado local del proceso, inicialmente negro/apagado; no describen el estado inicial del teclado. Una escritura correcta solo acredita entrega al sistema operativo. Si se interrumpe un envío puede quedar una actualización parcial: vuelve a enviar el conjunto completo.
 
@@ -75,3 +75,13 @@ cargo check --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-gnu 
 ```
 
 Referencias de los formatos, sin importar ni relicenciar código externo: [Logitech HID++ 2.0](https://lekensteyn.nl/files/logitech/logitech_hidpp_2.0_specification_draft_2012-06-04.pdf), [libratbag, funciones 0x8100/0x2201/0x8060](https://github.com/libratbag/libratbag/blob/master/src/hidpp20.c) y [descripción de perfiles integrados de Solaar](https://pwr-solaar.github.io/Solaar/capabilities/).
+
+## Distribución física del G513
+
+El identificador USB registrado no distingue de forma fiable las leyendas regionales de cada unidad. ZeroKey muestra la distribución como **sin confirmar** hasta elegirla en la vista del teclado. El selector ofrece inglés (US) ANSI, español de España ISO y español latinoamericano ISO; se guarda localmente por identidad del teclado y es independiente del idioma de la aplicación. Las variantes ISO se muestran como esquema, con Enter alto, Shift izquierdo corto, Ñ y la tecla adicional. La foto disponible corresponde a ANSI. Cambiar la selección no envía comandos al teclado.
+
+Los envíos RGB ISO usan la dirección HID `0x32` en la posición situada junto a Enter y `0x64` para la tecla ISO adicional, conservando los índices RGB existentes y reservando el 104 para la tecla adicional. ANSI conserva sus paquetes anteriores. La geometría y la codificación se comprueban con pruebas sintéticas; la identificación automática de la variante física y la confirmación sobre un G513 ISO real siguen pendientes.
+
+## G903 detectado con error de lectura
+
+Un G903 detectado permanece en su vista si falla la lectura de perfiles o una consulta de estado. Se muestra el error del controlador y **Reintentar**. Los controles permanecen deshabilitados hasta obtener una lectura válida. La aplicación no cambia el modo del ratón ni inicializa perfiles para abrir la vista. Los casos de cable USB y receptor se prueban por separado en la interfaz de producción con comandos simulados; no constituyen una prueba física.

@@ -1,4 +1,5 @@
 <script lang="ts">
+import ErrorAlert from './ErrorAlert.svelte';
 import {onMount} from 'svelte';
 import HeadsetToggle from './HeadsetToggle.svelte';
 import {invoke} from '@tauri-apps/api/core';
@@ -31,7 +32,8 @@ onMount(()=>{void read();const timer=setInterval(()=>void read(),3000);const foc
 </script>
 <section class="headset-audio" aria-label={t('Audio del sistema')} aria-busy={busy||loading}>
 
- {#if shownError}<div class="panel audio-error" role="alert"><strong>{t(audioErrorLabel(shownError.code))}</strong><details><summary>{t('Detalles técnicos')}</summary><p>{shownError.detail}</p></details></div>{/if}
+ <ErrorAlert message={shownError?audioErrorLabel(shownError.code):''} title="Audio del sistema" details={shownError?.detail??''} action={async()=>{actionError=null;await read();}}/>
+
  {#if loading}<section class="panel"><p>{t('Leyendo dispositivos de audio…')}</p></section>
  {:else if audio&&!audio.error}
   <div class="audio-grid">
@@ -54,5 +56,5 @@ onMount(()=>{void read();const timer=setInterval(()=>void read(),3000);const foc
  {#if !compact}<details class="panel audio-help"><summary>{t('Ayuda')}</summary><p>{t('El silencio configurado aquí pertenece al sistema operativo. El botón físico del audífono puede silenciar el micrófono aunque el sistema lo muestre habilitado.')}</p></details>{/if}
 </section>
 <style>
-.headset-audio{display:grid;gap:20px}.audio-panel h2{font-size:16px}.audio-panel p,.audio-help p{font-size:13px;line-height:1.7;color:var(--muted);margin-top:10px}.audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}legend{font-size:12px;color:var(--muted);margin-bottom:20px}label{display:flex;justify-content:space-between;gap:12px;font-size:13px}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;margin:18px 0 24px;accent-color:var(--cyan)}.audio-enable{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}.audio-help{max-width:960px}.audio-help summary{cursor:pointer;font-size:13px;color:var(--muted)}.audio-error{border-color:var(--danger);color:#ffd8df}.audio-error details{margin-top:12px;font-size:12px}.audio-error p{overflow-wrap:anywhere}.audio-error summary{cursor:pointer}@media(max-width:950px){.audio-grid{grid-template-columns:minmax(0,1fr)}}
+.headset-audio{display:grid;gap:20px}.audio-panel h2{font-size:16px}.audio-panel p,.audio-help p{font-size:13px;line-height:1.7;color:var(--muted);margin-top:10px}.audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}legend{font-size:12px;color:var(--muted);margin-bottom:20px}label{display:flex;justify-content:space-between;gap:12px;font-size:13px}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;margin:18px 0 24px;accent-color:var(--cyan)}.audio-enable{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}.audio-help{max-width:960px}.audio-help summary{cursor:pointer;font-size:13px;color:var(--muted)}@media(max-width:950px){.audio-grid{grid-template-columns:minmax(0,1fr)}}
 </style>

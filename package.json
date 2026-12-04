@@ -1,11 +1,11 @@
 {
   "name": "zerokey",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "test": "node --experimental-strip-types tests/capabilities.test.ts && node --experimental-strip-types tests/i18n.test.ts && node --experimental-strip-types tests/mouse.test.ts && node --experimental-strip-types tests/headset.test.ts",
+    "test": "node --experimental-strip-types tests/capabilities.test.ts && node --experimental-strip-types tests/i18n.test.ts && node --experimental-strip-types tests/g513-layouts.test.ts && node --experimental-strip-types tests/mouse.test.ts && node --experimental-strip-types tests/headset.test.ts",
     "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
     "tauri": "tauri",
     "desktop": "tauri dev",

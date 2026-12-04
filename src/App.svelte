@@ -1,4 +1,8 @@
 <script lang="ts">
+import ToastNotice from './ToastNotice.svelte';
+import ErrorAlert from './ErrorAlert.svelte';
+import AlertHost from './AlertHost.svelte';
+import DiagnosticHost from './DiagnosticHost.svelte';
 import appIcon from '../app-icon.svg';
 import ConsoleIcon from './ConsoleIcon.svelte';
 import LogitechKeyboardImage from './LogitechKeyboardImage.svelte';
@@ -11,6 +15,7 @@ import MouseWorkspace from './MouseWorkspace.svelte';
 import MouseImage from './MouseImage.svelte';
 import {type MouseDevice,type MouseDiscovery,demoMice,mouseModelName,readMouseColor,MOUSE_COLOR_KEY} from './mouse';
 import HeaderTools from './HeaderTools.svelte';
+import {g513Layout,readG513Layout,saveG513Layout,G513_LAYOUTS,type G513Layout} from './g513-layouts';
 import x85Lavender from './assets/x85-pro-lavender-cutout.png';
 import gk61BluePink from './assets/gk61-blue-pink-cutout.png';
 import lk67Blue from './assets/lk67-blue-cutout.png';
@@ -78,6 +83,7 @@ const localTime=$derived([currentTime.getHours(),currentTime.getMinutes()].map(v
 
 let view=$state<'hub'|'workspace'|'mouse'|'headset'>('hub');
 let headsets=$state<Headset[]>([]),selectedHeadset=$state<Headset|null>(null),headsetError=$state('');
+let deviceDiscoveryError=$state('');
 let mice=$state<MouseDevice[]>([]),mouseServiceError=$state(''),selectedMouse=$state<MouseDevice|null>(null);
 let mouseColor=$state(readMouseColor());
 $effect(()=>{try{localStorage.setItem(MOUSE_COLOR_KEY,mouseColor);}catch{}});
@@ -97,9 +103,19 @@ const screenPreviewPlacement=$derived(screenUrl?screenPlacement:savedScreenPlace
 
 const capabilities=$derived(settings?.capabilities??NO_CAPABILITIES);
 const activeSpec=$derived(getModelSpec(settings?.model_id));
-const layout=$derived(activeSpec.layout);
+let g513Variant=$state<G513Layout>('us-ansi'),g513LayoutConfirmed=$state(false),g513LayoutSaved=$state(false),g513SaveError=$state('');
+const layout=$derived(activeSpec.model_id==='logitech-g513'?g513Layout(g513Variant):activeSpec.layout);
+function chooseG513Layout(event:Event){
+  g513Variant=(event.currentTarget as HTMLSelectElement).value as G513Layout;g513LayoutConfirmed=true;selected=[0];
+  persistG513Layout();
+}
+function persistG513Layout(){
+  g513SaveError='';
+  g513LayoutSaved=!!settings&&saveG513Layout(settings.device_uid,g513Variant);
+  if(!g513LayoutSaved)g513SaveError='La distribución se aplicó en esta sesión, pero no se pudo guardar. Inténtalo de nuevo.';
+}
 const isG513=$derived(activeSpec.model_id==='logitech-g513');
-const hasPhoto=$derived(['x85-pro','logitech-g513'].includes(activeSpec.model_id));
+const hasPhoto=$derived(activeSpec.model_id==='x85-pro'||(isG513&&g513Variant==='us-ansi'));
 const activePhoto=$derived(isG513?g513Carbon:x85Lavender);
 const showPhoto=$derived(hasPhoto&&photoView);
 // Frame the keyboard body, excluding the transparent margins of the source PNG.
@@ -139,7 +155,7 @@ const keyOptions=$derived(
 const demoDevices:ConnectedDevice[]=[
   {id:'usb-lk67-1',model_id:'gamakay-lk67',name:'GamaKay LK67',vendor:'GamaKay / ROYUAN',usb_id:'0461:4002',device_id:149,fn_slot:71,max_slot:89,has_screen:false,has_knob:true,access_ok:true},
   {id:'usb-gk61x-1',model_id:'gk61x',name:'GK61X Wired',vendor:'Skyloong / Semitek',usb_id:'1ea7:0907',device_id:1,fn_slot:58,max_slot:60,has_screen:false,has_knob:false,access_ok:true},
-  {id:'usb-g513-1',model_id:'logitech-g513',name:'G513',vendor:'Logitech',usb_id:'046d:c33c',device_id:0,fn_slot:255,max_slot:103,has_screen:false,has_knob:false,access_ok:true},
+  {id:'usb-g513-1',model_id:'logitech-g513',name:'G513',vendor:'Logitech',usb_id:'046d:c33c',device_id:0,fn_slot:255,max_slot:104,has_screen:false,has_knob:false,access_ok:true},
   {id:'usb-x85-2',model_id:'x85-pro',name:'X85 Pro',vendor:'Attack Shark',usb_id:'3151:4015',device_id:1724,fn_slot:65,max_slot:91,has_screen:true,has_knob:true,access_ok:true}
 ].map(dev=>({...dev,capabilities:capabilitiesForModel(dev.model_id)}));
 let deviceSearch=$state('');
@@ -228,6 +244,7 @@ async function call<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
     return value as T;
   }
   if(!desktop)throw new Error(t("Abre la aplicación instalada para acceder al teclado."));
+  if(isG513&&['apply_colors','apply_lighting'].includes(name))args={...args,isoLayout:g513Variant!=='us-ansi'};
   return invoke<T>(name,args);
 }
 
@@ -309,27 +326,33 @@ async function loadSection(){
   if(section==='screen'){await refreshScreenImages();if(!screenBytes.length)await showSavedScreen(screenSlot);}
 }
 
-async function scanDevices(silent=false){
-  if(busy&&!silent)return;
+let scanInFlight:Promise<void>|null=null;
+function scanDevices(silent=false):Promise<void>{
+  if(scanInFlight)return scanInFlight;
+  if(busy&&!silent)return Promise.resolve();
+  scanInFlight=performScan().finally(()=>{scanInFlight=null;});
+  return scanInFlight;
+}
+async function performScan(){
   try{
     if(desktop&&!urlPreview){
       const results=await Promise.allSettled([invoke<ConnectedDevice[]>('list_devices'),invoke<MouseDiscovery>('list_mice'),invoke<Headset[]>('list_headsets')]);
       if(results[2].status==='fulfilled'){headsets=results[2].value;headsetError='';}else{headsets=[];headsetError=String(results[2].reason);}
-      if(results[0].status==='fulfilled')devices=results[0].value;
-      else if(!silent)error=t(String(results[0].reason));
+      if(results[0].status==='fulfilled'){devices=results[0].value;deviceDiscoveryError='';}
+      else deviceDiscoveryError=String(results[0].reason);
       if(results[1].status==='fulfilled'){
         mice=results[1].value.devices;
         mouseServiceError=results[1].value.error??'';
-      }else{mice=[];mouseServiceError=t('Mouse discovery is unavailable. Restart ZeroKey after updating.');}
+      }else{mice=[];mouseServiceError=String(results[1].reason);}
 
     }else{
       devices=urlPreview?structuredClone(demoDevices):[];
       mice=urlPreview?structuredClone(demoMice):[];
       headsets=urlPreview?[structuredClone(demoHeadset)]:[];
-      mouseServiceError='';
+      mouseServiceError='';deviceDiscoveryError='';
     }
   }catch(e){
-    if(!silent)error=t(String(e));
+    deviceDiscoveryError=String(e);
   }
 }
 
@@ -395,6 +418,7 @@ async function openDevice(dev:ConnectedDevice,readOnly=false){
       resetDemoMatrix(dev.model_id);
       settings=await call<Settings>('select_device',{deviceId:dev.id});
     }
+    const savedLayout=readG513Layout(settings.device_uid);g513Variant=savedLayout??'us-ansi';g513LayoutConfirmed=savedLayout!==null;g513LayoutSaved=savedLayout!==null;g513SaveError='';
     populate(settings.lighting);
     if(!needsUsbPermission)await loadSection();
     view='workspace';
@@ -405,6 +429,7 @@ function openMouse(device:MouseDevice,readOnly=false){if(busy)return;mouseReadOn
 
 function backToHub(){
   if(busy||recording)return;
+  needsUsbPermission=false;g513SaveError='';
   message='';
   error='';
   view='hub';
@@ -693,6 +718,15 @@ onMount(()=>{
 
 <svelte:head><title>ZeroKey · {view==='hub'?t("Dispositivos"):view==='headset'?(selectedHeadset?.name??'HyperX'):view==='mouse'?(selectedMouse?.name??'Superlight'):(settings?.model_name??t("Configurador"))}</title></svelte:head>
 
+<DiagnosticHost {locale}/>
+<AlertHost {locale}/>
+<ErrorAlert message={error} title="ZeroKey" action={canUndo&&capabilities.lighting_readback?undo:view==='hub'?async()=>{error='';await scanDevices();}:undefined} actionLabel={canUndo&&capabilities.lighting_readback?'Deshacer':'Reintentar'} actionDisabled={busy}/>
+<ErrorAlert message={deviceDiscoveryError} title="Detección de teclados" action={async()=>{deviceDiscoveryError='';await scanDevices();}}/>
+<ErrorAlert message={headsetError} title="Audífono" action={async()=>{headsetError='';await scanDevices();}}/>
+<ErrorAlert message={mouseServiceError} title="Detección de ratones" details={mouseServiceError.toLowerCase().includes('ratbag')?'Fedora: sudo dnf install libratbag-ratbagd\nDebian / Ubuntu: sudo apt install ratbagd':''} action={async()=>{mouseServiceError='';await scanDevices();}}/>
+<ErrorAlert message={needsUsbPermission?'Linux bloquea el acceso directo por USB hasta autorizar el dispositivo.':''} title="Acceso USB" severity="warning" action={authorizeUsb} actionLabel="Habilitar acceso USB" actionDisabled={busy}/>
+<ErrorAlert message={g513SaveError} title="Distribución física" severity="warning" action={persistG513Layout}/>
+<ToastNotice {message}/>
 <header class="console-bar">
   <button class="console-logo" onclick={backToHub} disabled={busy||recording} aria-label={t('Mis dispositivos')} title={'ZeroKey v'+appVersion}><img src={appIcon} alt="" width="26" height="26"/><small class="console-version">v{appVersion}</small></button>
   <nav bind:this={deviceTabs} class="console-tabs" aria-label={t('Dispositivos')}>
@@ -721,9 +755,7 @@ onMount(()=>{
     </div>
 
     <div class="hub-content">
-      {#if error}<p class="panel hub-discovery-error" role="alert">{error}</p>{/if}
-      {#if headsetError}<p role="alert">{headsetError}</p>{/if}
-      {#if mouseServiceError}<div class="panel mouse-service-note" role="status"><strong>{t('Mouse discovery')}</strong><p>{t('Mouse discovery reported a problem. Check the connection and the controller details below.')}</p>{#if mouseServiceError.toLowerCase().includes('ratbag')}<code>Fedora: sudo dnf install libratbag-ratbagd</code><code>Debian / Ubuntu: sudo apt install ratbagd</code>{/if}<small>{mouseServiceError}</small></div>{/if}
+
 
       {#each deviceSections as deviceSection}
       {@const offline=deviceSection.id==='disconnected'}
@@ -862,28 +894,7 @@ onMount(()=>{
       </div>
     </header>
 
-    <div aria-live="polite" aria-atomic="true">
-      {#if needsUsbPermission}
-        <div class="notice perm-bar">
-          <span>{t("Linux bloquea el acceso directo por USB hasta autorizar el dispositivo.")}</span>
-          <button class="button primary compact" disabled={busy} onclick={authorizeUsb}>
-            {t("Habilitar acceso USB")}
-          </button>
-        </div>
-      {:else if error}
-        <div class="notice error">
-          <span><strong>{t("Aviso:")}</strong> {t(error)}</span>
-          {#if canUndo}
-            <button disabled={busy||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>
-          {/if}
-        </div>
-      {:else if message}
-        <div class="notice">
-          <i class="mint-dot"></i>
-          <span>{t(message)}</span>
-        </div>
-      {/if}
-    </div>
+
 
     <fieldset class="device-settings" class:console-editor={section==='lighting'||section==='keys'} class:console-macros={section==='macros'} class:console-screen={section==='screen'} disabled={offlineMode} aria-label={t('Device settings')}>
 
@@ -897,6 +908,12 @@ onMount(()=>{
         style:--board-brightness={section==='lighting'&&lightTab==='effects'?0.25+(brightness/4)*0.75:1}
         aria-label={t("Distribución real de ")+(settings?.model_name??'X85 Pro')}
       >
+        {#if isG513}
+        <div class="keyboard-layout-choice">
+          <label for="g513-physical-layout">{t('Distribución física')}<select id="g513-physical-layout" aria-label={t('Distribución física')} value={g513LayoutConfirmed?g513Variant:''} onchange={chooseG513Layout} disabled={busy}><option value="" disabled>{t('Selecciona la distribución')}</option>{#each G513_LAYOUTS as option}<option value={option.id}>{option.label}</option>{/each}</select></label>
+          <small>{t(g513LayoutSaved?'Distribución elegida y guardada para este teclado.':g513LayoutConfirmed?'Distribución aplicada solo en esta sesión.':'Distribución sin confirmar. Elige la que coincide con las teclas de tu teclado.')}</small>
+        </div>
+        {/if}
         <div class="stage-bar">
           {#if section==='lighting'&&lightTab==='perkey'}
             <div class="group-buttons">
@@ -959,6 +976,7 @@ onMount(()=>{
               {@const bounds = keyBounds(key)}
               <button
                 class="physical-key"
+                class:iso-enter={isG513&&g513Variant!=='us-ansi'&&key.code==='Enter'}
                 data-code={key.code}
                 data-slot={key.slot}
                 class:selected={isSelected}
@@ -1293,7 +1311,7 @@ onMount(()=>{
           <div><label for="macro-slot">{t('Ranura')}</label><select id="macro-slot" bind:value={macroIndex} disabled={busy||recording} onchange={()=>run(loadSection)}>{#each Array.from({length:50},(_,i)=>i) as i}<option value={i}>Macro {String(i+1).padStart(2,'0')}</option>{/each}</select></div>
           <div><label for="repeat">{t('Repeticiones')}</label><input id="repeat" type="number" min="1" max="65535" bind:value={repeat} disabled={busy||recording}/></div>
           <div class="memory"><label for="macro-memory">{t('Memoria utilizada por la macro')}</label><strong>{macroBytes} <span>/ 256 B</span></strong><progress id="macro-memory" value={macroBytes} max="256" aria-label={t('Memoria utilizada por la macro')}></progress></div>
-          {#if !macroEditable}<div class="notice error">{t('Macro con formato nativo. Usa Limpiar para reemplazarla.')}</div>{/if}
+          {#if !macroEditable}<div class="notice capability-note" role="note">{t('Macro con formato nativo. Usa Limpiar para reemplazarla.')}</div>{/if}
         </div>
         <div class="panel-actions">
           <button class="button secondary" disabled={busy||recording||!settings||!capabilities.lighting_readback} onclick={undo}>{t("Deshacer")}</button>

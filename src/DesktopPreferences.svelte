@@ -1,15 +1,20 @@
 <script lang="ts">
+import DiagnosticButton from './DiagnosticButton.svelte';
+import ErrorAlert from './ErrorAlert.svelte';
+import LanguagePicker from './LanguagePicker.svelte';
+import AppUpdates from './AppUpdates.svelte';
 import ConsoleIcon from './ConsoleIcon.svelte';
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import {translate, type Locale} from './i18n';
-let {locale}:{locale:Locale}=$props();
+let {locale=$bindable('en')}:{locale:Locale}=$props();
 function t(value:string){return translate(locale,value);}
 type Preferences={onboarding_completed:boolean;close_to_tray:boolean;autostart:boolean;warning:string|null};
 const desktop='__TAURI_INTERNALS__' in window;
 const previewKey='zerokey.desktop-preferences.preview';
 let dialog:HTMLDialogElement;
 let opened=$state(false),firstRun=$state(false),loading=$state(false),saving=$state(false),loaded=$state(false);
+let lastSaveSkipped=$state(false);
 let closeToTray=$state(false),autostart=$state(false),error=$state(''),warning=$state('');
 let last:Preferences={onboarding_completed:false,close_to_tray:false,autostart:false,warning:null};
 $effect(()=>{
@@ -33,6 +38,7 @@ async function load(initial=false){
 async function open(){opened=true;await load();}
 async function save(skip=false){
  if(saving||!loaded)return;
+ lastSaveSkipped=skip;
  saving=true;error='';
  try{
   const desired={closeToTray:skip?false:closeToTray,autostart:skip?false:autostart};
@@ -49,6 +55,7 @@ function cancel(event:Event){if(saving||firstRun)event.preventDefault();else ope
 onMount(()=>{void load(true);});
 </script>
 
+<AppUpdates {locale} onopen={()=>{void open();}}/>
 <button class="app-settings-btn" aria-label={t('Configuración de la aplicación')} title={t('Configuración de la aplicación')} onclick={open}>
  <ConsoleIcon name="settings"/>
 </button>
@@ -56,11 +63,15 @@ onMount(()=>{void load(true);});
  <form onsubmit={event=>{event.preventDefault();void save();}}>
   <div class="preferences-heading"><span class="console-caption">ZEROKEY · {t('Escritorio')}</span>{#if !firstRun}<button type="button" class="preferences-close" aria-label={t('Cerrar configuración')} disabled={saving} onclick={()=>opened=false}><ConsoleIcon name="close" size={16}/></button>{/if}</div>
   <h2 id="desktop-preferences-title">{t(firstRun?'¿Cómo quieres usar ZeroKey?':'Configuración de la aplicación')}</h2>
-  <p id="desktop-preferences-description">{t(firstRun?'Elige cómo se comporta la aplicación. Ambas opciones están desactivadas por defecto.':'Personaliza el cierre de la ventana y el inicio de sesión.')}</p>
+  <p id="desktop-preferences-description">{t(firstRun?'Elige cómo se comporta la aplicación. Ambas opciones están desactivadas por defecto.':'Personaliza el idioma, las actualizaciones y el comportamiento de ZeroKey.')}</p>
   {#if !desktop}<p class="preferences-preview" role="note">{t('Vista previa: estas opciones no modifican el inicio del sistema ni crean un icono real.')}</p>{/if}
   {#if loading}<p role="status">{t('Leyendo configuración…')}</p>{/if}
-  {#if warning}<p class="preferences-warning" role="status">{warning}</p>{/if}
-  {#if error}<div class="preferences-error" role="alert"><p>{error}</p>{#if !loaded}<button type="button" class="button secondary" disabled={loading} onclick={()=>load()}>{t('Reintentar')}</button>{/if}</div>{/if}
+<ErrorAlert message={warning} title="Configuración de la aplicación" severity="warning"/>
+  <ErrorAlert message={error} title="Configuración de la aplicación" action={loaded?()=>save(lastSaveSkipped):()=>load()} actionLabel={loaded?(lastSaveSkipped?'Continuar sin activar':'Guardar cambios'):'Reintentar'} actionDisabled={saving||loading}/>
+
+  <div class="preferences-language"><span><strong>{t('Idioma de la aplicación')}</strong><small>{t('Se guarda automáticamente.')}</small></span><LanguagePicker bind:locale/></div>
+  <AppUpdates {locale} settings/>
+  <div class="preferences-diagnostic"><DiagnosticButton {locale}/></div>
   <fieldset disabled={saving||loading||!loaded}>
    <label class="preferences-option"><span><strong>{t('Mantener en la bandeja al cerrar')}</strong><small>{t('Al cerrar la ventana, ZeroKey sigue funcionando. Usa el icono para volver a abrirla o elige Salir para cerrar la aplicación.')}</small></span><input type="checkbox" role="switch" bind:checked={closeToTray} aria-label={t('Mantener en la bandeja al cerrar')}/></label>
    <label class="preferences-option"><span><strong>{t('Iniciar con el sistema')}</strong><small>{t('Abre ZeroKey automáticamente al iniciar tu sesión de usuario.')}</small></span><input type="checkbox" role="switch" bind:checked={autostart} aria-label={t('Iniciar con el sistema')}/></label>
@@ -90,8 +101,12 @@ fieldset{border:0;padding:0;margin:24px 0 16px;display:flex;flex-direction:colum
 .desktop-preferences input[type="checkbox"]{appearance:none;flex:none;width:44px;height:26px;border:1px solid var(--border-bright);background:var(--surface-elevated);border-radius:12px;position:relative;cursor:pointer}
 input[type="checkbox"]::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:var(--muted);border-radius:50%;transition:transform .15s}
 input[type="checkbox"]:checked{background:var(--amber);border-color:var(--amber)}input[type="checkbox"]:checked::before{background:var(--bg);transform:translateX(18px)}
-.preferences-preview,.preferences-warning,.preferences-error{padding:12px;border:1px solid var(--border-bright);margin-top:16px;font-size:12px}
-.preferences-error{border-color:var(--danger)}.preferences-error p{color:var(--danger);overflow-wrap:anywhere}.preferences-error button{margin-top:12px}
+.preferences-preview{padding:12px;border:1px solid var(--border-bright);margin-top:16px;font-size:12px}
+
 .preferences-footnote{font-size:12px}.preferences-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
 .preferences-actions .button{border-radius:0}.preferences-actions .primary{background:var(--amber);color:var(--bg);box-shadow:none}
+.preferences-language{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding:16px;border:1px solid var(--border);background:var(--surface-input)}
+.preferences-language>span{display:flex;flex-direction:column;gap:7px;float:none;font-family:inherit}.preferences-language strong{font-size:14px;font-weight:500}.preferences-language small{font-size:12px;color:var(--muted)}
+@media(max-width:600px){.desktop-preferences{box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px}.preferences-language{align-items:flex-start;flex-direction:column}.preferences-actions{flex-wrap:wrap}.preferences-option{gap:12px;padding:12px}}
+.preferences-diagnostic{margin-top:16px}
 </style>

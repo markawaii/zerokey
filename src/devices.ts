@@ -1,4 +1,4 @@
-import g513Layout from './g513-layout.json';
+import g513Layout from './g513-layout.json' with {type:'json'};
 import x85ProLayout from './keyboard-layout.json';
 import type {DeviceCapabilities} from './capabilities';
 
@@ -241,7 +241,7 @@ function buildLk67Layout(): KeyDef[] {
 }
 
 export const DEVICE_MODELS: Record<string, DeviceModelSpec> = {
-  'logitech-g513': {model_id:'logitech-g513',name:'G513',vendor:'Logitech',form_factor:'100% ANSI · 104 teclas · RGB experimental',usb_id:'046d:c33c',fn_slot:255,max_slot:103,has_screen:false,has_knob:false,layout:g513Layout},
+  'logitech-g513': {model_id:'logitech-g513',name:'G513',vendor:'Logitech',form_factor:'100% ANSI · 104 teclas · RGB experimental',usb_id:'046d:c33c',fn_slot:255,max_slot:104,has_screen:false,has_knob:false,layout:g513Layout},
   'x85-pro': {
     model_id: 'x85-pro',
     name: 'X85 Pro',

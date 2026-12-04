@@ -1,5 +1,4 @@
 <script lang="ts">
-import LanguagePicker from './LanguagePicker.svelte';
 import ConsoleIcon from './ConsoleIcon.svelte';
 import DesktopPreferences from './DesktopPreferences.svelte';
 import {invoke} from '@tauri-apps/api/core';
@@ -14,8 +13,7 @@ async function openRepository(event:MouseEvent){
 }
 </script>
 <div class="header-tools" role="group" aria-label={t('App controls')}>
-  <LanguagePicker bind:locale/>
-  <DesktopPreferences {locale}/>
+  <DesktopPreferences bind:locale/>
   <a class="repo-link" href="https://github.com/markawaii/zerokey" target="_blank" rel="noopener noreferrer" onclick={openRepository} title={t('Abrir el repositorio en GitHub')} aria-label={t('Abrir el repositorio en GitHub')}>
     <img src={githubLogo} alt="" width="16" height="16"/><span>GitHub</span>
     <span class="external-arrow"><ConsoleIcon name="external" size={14}/></span>
