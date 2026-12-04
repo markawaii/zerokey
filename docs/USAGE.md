@@ -98,7 +98,7 @@ Los historiales se almacenan dentro de `historial/`, en subdirectorios derivados
 
 ## Privacidad
 
-ZeroKey funciona sin cuentas ni servicios externos y no incorpora telemetría ni analítica. La configuración de los teclados y los archivos de recuperación se procesan localmente.
+ZeroKey configura los dispositivos sin cuentas y no incorpora telemetría ni analítica. La configuración de los teclados y los archivos de recuperación se procesan localmente. Para avisar de nuevas versiones, la aplicación instalada consulta la última release estable de GitHub al abrirse y cada seis horas; esta consulta comunica a GitHub la dirección IP y la versión de ZeroKey en el agente de usuario, sin enviar datos de los dispositivos ni configuraciones. Sin conexión, las funciones locales siguen disponibles.
 
 La grabación de macros se realiza en el área de grabación de la aplicación. Las reglas USB incluidas conceden acceso a las interfaces especificadas para los modelos soportados; puedes revisarlas en [`linux/70-zerokey.rules`](../linux/70-zerokey.rules).
 
@@ -200,3 +200,27 @@ En Linux con PipeWire, abre **Ajustes de sonido** y activa **Procesamiento de au
 Puedes partir de **Plano**, **Graves** o **Voz**, guardar perfiles propios y restablecer el perfil plano. Los perfiles y el último ajuste se guardan localmente, pero el procesamiento debe activarse de nuevo después de reiniciar ZeroKey. Si aparecen varias salidas del receptor, elige una antes de activarlo.
 
 ZeroKey procesa las aplicaciones que reproducen en la salida HyperX seleccionada, incluidas las nuevas reproducciones. No cambia la salida predeterminada ni procesa el micrófono. Al desactivarlo o cerrar ZeroKey devuelve las reproducciones que movió a su salida original. El procesamiento requiere mantener ZeroKey abierto y no se guarda en el firmware del audífono. No incluye control software de la mezcla juego/chat ni del 7.1 nativo.
+
+### Idioma y actualizaciones
+
+Abre **Configuración de la aplicación** con el engranaje de la barra superior. Allí puedes elegir **English** o **Español**; el cambio se guarda automáticamente.
+
+En **Actualizaciones** se muestra la versión instalada y puedes pulsar **Buscar actualizaciones**. Si existe una versión estable posterior con un instalador para tu sistema, aparece un aviso en la barra superior. **Descargar nueva versión** abre su página de GitHub en el navegador para elegir el instalador de Windows o Linux. La aplicación no instala ni reinicia automáticamente. Las versiones preliminares y la release de desarrollo `latest` no se anuncian.
+
+### Distribución física del G513
+
+En la vista del G513, elige **Distribución física**: inglés (US) ANSI, español de España ISO o español latinoamericano ISO. La elección se guarda para ese teclado y no depende del idioma de la interfaz. Hasta elegirla aparece **Distribución sin confirmar**. La selección por sí sola no modifica el dispositivo. Las variantes ISO usan un esquema con Ñ, Enter alto y la tecla junto a Shift izquierdo; su RGB se envía únicamente al aplicar iluminación o guardar colores. La validación física de estas variantes sigue pendiente.
+
+Si el G903 aparece pero falla la lectura de ajustes, su vista permanece abierta con el error y el botón **Reintentar**. Conserva ese mensaje para reportar el fallo; los controles se habilitan después de una lectura válida.
+
+### Alertas y notificaciones
+
+Los errores se presentan en una ventana de alerta común, con **Aceptar**, detalles técnicos cuando existen y acciones de recuperación como **Reintentar**. Las advertencias usan el mismo diálogo con su categoría correspondiente. Si varios errores ocurren a la vez, se muestran en orden. Un fallo repetido de una consulta automática no vuelve a abrir el aviso mientras siga siendo el mismo problema.
+
+Tras cerrar una alerta, **Ver alertas** permite consultar problemas que continúan pendientes. Las confirmaciones de operaciones se muestran como notificaciones flotantes que desaparecen después de cinco segundos y se pueden cerrar manualmente. Las indicaciones normales sobre conexión, vista previa o funciones disponibles permanecen junto a sus controles.
+
+### Copiar un diagnóstico
+
+Usa **Copiar diagnóstico** en la vista del mouse, en una alerta o en Configuración. Desde una alerta del mouse se incluye la identidad de la conexión seleccionada para consultar ese mismo dispositivo. La operación solo lee información: no aplica ajustes ni inicializa perfiles.
+
+El informe contiene versión, sistema, conexión, interfaces y errores de lectura. En Windows incluye una traza de las consultas HID++ y la descripción del formato de memoria. No incorpora contenido de perfiles, macros ni campos de número de serie. Se anonimizan las rutas conocidas. Si la copia nativa falla, **Ver diagnóstico** permite seleccionar y copiar el texto manualmente.

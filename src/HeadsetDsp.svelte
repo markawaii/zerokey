@@ -1,4 +1,5 @@
 <script lang="ts">
+import ErrorAlert from './ErrorAlert.svelte';
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
 import HeadsetToggle from './HeadsetToggle.svelte';
@@ -43,8 +44,9 @@ function applyConfig(){void change({kind:'config',config:{balance,bands:[...band
 onMount(()=>{void read();const timer=setInterval(()=>void read(),3000);return()=>{disposed=true;clearInterval(timer);};});
 </script>
 <section class="panel dsp-panel" aria-label={t('Ajustes de sonido')}>
- {#if error||data?.error}{@const issue=error??data!.error!}<div class="dsp-error" role="alert"><p>{t(dspErrorLabel(issue.code))}</p><details><summary>{t('Detalles técnicos')}</summary><p>{issue.detail}</p></details></div>{/if}
- {#if outputIssue&&!error&&!data?.error}<p class="dsp-note">{t(dspErrorLabel(outputIssue.code))}</p>{/if}
+ <ErrorAlert message={error||data?.error?dspErrorLabel((error??data!.error!).code):''} title="Ajustes de sonido" details={(error??data?.error)?.detail??''}/>
+ <ErrorAlert message={outputIssue&&!error&&!data?.error?dspErrorLabel(outputIssue.code):''} title="Salida del audífono" details={outputIssue?.detail??''} action={read}/>
+
  {#if !data}<p>{t('Leyendo ajustes de sonido…')}</p>
  {:else}
   <div class="dsp-enable"><h2>{t('Ecualizador de seis bandas')}</h2><span class="dsp-enable-label">{t('Procesamiento de audio')}</span><HeadsetToggle label={t('Procesamiento de audio')} checked={data.enabled} {busy} disabled={!data.available||(!data.enabled&&(!endpoint||data.error?.code==='profiles'))} onchange={enabled=>change({kind:'enable',enabled,endpoint:endpoint?.id})}/></div>
@@ -83,9 +85,9 @@ output{color:var(--amber);font-family:var(--mono);font-variant-numeric:tabular-n
 .dsp-eq input::-webkit-slider-thumb{appearance:none;width:20px;height:6px;background:var(--text);border:1px solid var(--amber);border-radius:0}
 .dsp-eq input::-moz-range-thumb{width:18px;height:4px;background:var(--text);border:1px solid var(--amber);border-radius:0}
 .dsp-eq input::-moz-range-track{background:transparent}
-.dsp-note,.dsp-error p{font-size:12px;line-height:1.6;color:var(--muted)}
+.dsp-note{font-size:12px;line-height:1.6;color:var(--muted)}
 .dsp-note{padding:14px 18px;border-top:1px solid var(--border);margin:0}
-.dsp-error{padding:16px 18px;border-bottom:1px solid var(--border)}
-.dsp-error p{color:#ffb8b0}.dsp-error details{font-size:12px}.dsp-error summary{cursor:pointer}.dsp-error details p{overflow-wrap:anywhere}
+
+
 @media(max-width:1100px){.dsp-workspace{grid-template-columns:minmax(0,1fr) 260px}.dsp-eq{padding:18px;gap:8px}.eq-band{padding-inline:4px}.dsp-eq input[type=range]{height:160px}}
 </style>

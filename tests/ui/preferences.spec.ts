@@ -60,11 +60,11 @@ test('saving errors keep onboarding open and never mark it complete; retry succe
  await page.evaluate(()=>(window as any).desktopTest.fail=true);
  await page.getByRole('switch',{name:'Launch at login'}).check();
  await page.getByRole('button',{name:'Save and continue'}).click();
- await expect(page.getByRole('alert')).toContainText('Autostart denied');
+ await expect(page.getByRole('alertdialog')).toContainText('Autostart denied');
  await expect(page.getByRole('dialog')).toBeVisible();
  expect(await page.evaluate(()=>(window as any).desktopTest.preferences.onboarding_completed)).toBe(false);
  await page.evaluate(()=>(window as any).desktopTest.fail=false);
- await page.getByRole('button',{name:'Save and continue'}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
+ await page.getByRole('alertdialog').getByRole('button',{name:'Save changes',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
 });
 
 test('cancelling settings discards unsaved edits and preview never invokes the OS',async({healthyPage:page})=>{
@@ -77,7 +77,18 @@ test('cancelling settings discards unsaved edits and preview never invokes the O
 test('settings read failure is recoverable and cannot overwrite preferences',async({healthyPage:page})=>{
  await installPreferences(page,true);await page.goto('/');await page.getByRole('button',{name:'App settings'}).waitFor();
  await page.evaluate(()=>(window as any).desktopTest.failRead=true);await page.getByRole('button',{name:'App settings'}).click();
- await expect(page.getByRole('alert')).toContainText('Read failed');await expect(page.getByRole('button',{name:'Save changes'})).toBeDisabled();
+ await expect(page.getByRole('alertdialog')).toContainText('Read failed');await expect(page.getByRole('button',{name:'Save changes'})).toBeDisabled();
  await page.evaluate(()=>(window as any).desktopTest.failRead=false);await page.getByRole('button',{name:'Retry',exact:true}).click();
  await expect(page.getByRole('button',{name:'Save changes'})).toBeEnabled();
+});
+
+test('retrying a failed decline preserves both startup options off',async({healthyPage:page})=>{
+ await installPreferences(page);await page.goto('/');
+ await page.getByRole('switch',{name:'Launch at login'}).check();
+ await page.evaluate(()=>(window as any).desktopTest.fail=true);
+ await page.getByRole('button',{name:'Continue without enabling',exact:true}).click();
+ const alert=page.getByRole('alertdialog');await expect(alert).toContainText('Autostart denied');
+ await page.evaluate(()=>(window as any).desktopTest.fail=false);
+ await alert.getByRole('button',{name:'Continue without enabling',exact:true}).click();await expect(alert).not.toBeVisible();
+ expect(await page.evaluate(()=>(window as any).desktopTest.writes)).toEqual([{closeToTray:false,autostart:false},{closeToTray:false,autostart:false}]);
 });

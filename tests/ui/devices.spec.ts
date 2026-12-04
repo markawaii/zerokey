@@ -45,7 +45,7 @@ test('offline keyboard and mouse workspaces never issue device commands',async({
   await page.locator('aside nav').getByRole('button',{name:'Buttons',exact:true}).click();
   await expect(page.locator('.mouse-button-list button').first()).toBeDisabled();
   const calls=await page.evaluate(()=>(window as any).zerokeyTest.calls.map((c:any)=>c.cmd));
-  expect(calls.every((cmd:string)=>['list_devices','list_mice','list_headsets','read_desktop_preferences'].includes(cmd)||cmd.startsWith('plugin:'))).toBe(true);
+  expect(calls.every((cmd:string)=>['list_devices','list_mice','list_headsets','read_desktop_preferences','check_app_update'].includes(cmd)||cmd.startsWith('plugin:'))).toBe(true);
 });
 
 for(const environment of ['production','development']) {
@@ -80,3 +80,22 @@ for(const environment of ['production','development']) {
     }
   });
 }
+
+test('slow discovery calls are shared instead of accumulating each polling interval',async({healthyPage:page})=>{
+ await installDevices(page);await page.clock.install();
+ await page.addInitScript(()=>{
+  const native=(window as any).__TAURI_INTERNALS__,original=native.invoke;
+  const pending:{cmd:string;resolve:(value:any)=>void}[]=[];(window as any).slowDiscovery={pending,started:0};
+  native.invoke=(cmd:string,args:any)=>{
+   if(['list_devices','list_mice','list_headsets'].includes(cmd)){
+    (window as any).slowDiscovery.started++;
+    return new Promise(resolve=>pending.push({cmd,resolve}));
+   }
+   return original(cmd,args);
+  };
+ });
+ await page.goto('/');await expect.poll(()=>page.evaluate(()=>(window as any).slowDiscovery.started)).toBe(3);
+ await page.clock.fastForward(12_000);expect(await page.evaluate(()=>(window as any).slowDiscovery.started)).toBe(3);
+ await page.evaluate(()=>{for(const item of (window as any).slowDiscovery.pending.splice(0))item.resolve(item.cmd==='list_mice'?{available:true,present:false,devices:[],error:null}:[]);});
+ await page.clock.fastForward(3000);await expect.poll(()=>page.evaluate(()=>(window as any).slowDiscovery.started)).toBe(6);
+});

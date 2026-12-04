@@ -389,6 +389,9 @@ impl Keyboard {
     }
 
     pub fn write_colors(&self,colors:&[u8])->Result<Vec<u8>>{
+        self.write_colors_for_layout(colors,false)
+    }
+    pub fn write_colors_for_layout(&self,colors:&[u8],iso:bool)->Result<Vec<u8>>{
         if colors.len()!=384{return Err("Se requieren 128 colores RGB".into());}
         self.check_id()?;
         match self.spec.protocol {
@@ -404,7 +407,7 @@ impl Keyboard {
                 if actual!=colors{return Err("Los colores leídos no coinciden. La copia previa está guardada".into());}Ok(actual)
             }
             Protocol::LogitechG513 => {
-                super::logitech::send_colors(self,colors)?;
+                super::logitech::send_colors_for_layout(self,colors,iso)?;
                 self.with_gk6x_state(|st| {st.colors=colors.to_vec();st.lighting.mode=13;})?;
                 Ok(colors.to_vec())
             }

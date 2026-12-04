@@ -14,6 +14,7 @@ export async function installDevices(page: Page, connected = false) {
       invoke:async(cmd:string,args:unknown={})=>{
         mock.calls.push({cmd,args});
         if(cmd.startsWith('plugin:')) return 1;
+        if(cmd==='check_app_update') return {current_version:'0.2.2',available_version:null};
         if(cmd==='read_desktop_preferences') return {onboarding_completed:true,close_to_tray:false,autostart:false,warning:null};
         if(cmd==='list_headsets') return [];
         if(cmd==='list_devices') return mock.keyboardOnline ? [keyboard] : [];

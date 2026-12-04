@@ -4,6 +4,8 @@ use std::{collections::HashMap, sync::{Mutex, OnceLock}, thread, time::Duration}
 pub mod advanced;
 pub mod logitech;
 pub mod preferences;
+pub mod updates;
+pub mod diagnostics;
 #[cfg(target_os = "linux")]
 pub mod autostart;
 pub mod mouse;
@@ -46,7 +48,7 @@ pub struct DeviceSpec {
 pub const SUPPORTED_DEVICES: &[DeviceSpec] = &[
     DeviceSpec {model_id:"logitech-g513",name:"G513",vendor:"Logitech",vid:0x046d,pid:0xc33c,
         protocol:Protocol::LogitechG513,interface:1,usage_page:0xff43,usage:0x0602,
-        device_id:0,fn_slot:255,max_slot:103,has_screen:false,has_knob:false},
+        device_id:0,fn_slot:255,max_slot:104,has_screen:false,has_knob:false},
     DeviceSpec {
         model_id: "x85-pro",
         name: "X85 Pro",
@@ -529,6 +531,9 @@ impl Keyboard {
     }
 
     pub fn set_lighting(&self, light: &Lighting) -> Result<Lighting> {
+        self.set_lighting_for_layout(light, false)
+    }
+    pub fn set_lighting_for_layout(&self, light: &Lighting, iso: bool) -> Result<Lighting> {
         match self.spec.protocol {
             Protocol::Yc3121 => {
                 let packet = lighting_packet(light)?;
@@ -548,7 +553,7 @@ impl Keyboard {
                 let colors = if light.mode == 13 {
                     self.with_gk6x_state(|st| st.colors.clone())?
                 } else { logitech::effect_colors(light)? };
-                logitech::send_colors(self, &colors)?;
+                logitech::send_colors_for_layout(self, &colors, iso)?;
                 self.with_gk6x_state(|st| st.lighting = light.clone())?;
                 Ok(light.clone()) // Delivery only, not hardware readback.
             }

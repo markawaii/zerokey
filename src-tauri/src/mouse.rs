@@ -4,10 +4,30 @@ use crate::Result;
 #[path="mouse_native.rs"]
 mod native;
 #[cfg(target_os="windows")]
-pub use native::{discovery,read,status,apply};
+pub use native::{discovery,read,status,apply,diagnose};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Write, path::Path};
+
+/// Diagnostic metadata only: never raw profile bytes, macros or USB serials.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProtocolStep {
+    pub device_index: u8,
+    pub feature_id: Option<u16>,
+    pub feature_index: u8,
+    pub function: u8,
+    pub elapsed_ms: u64,
+    pub error: Option<String>,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct MouseReadDiagnostics {
+    pub stage: String,
+    pub error: Option<String>,
+    pub profile_count: Option<usize>,
+    pub onboard_mode: Option<bool>,
+    pub onboard_description: Option<serde_json::Value>,
+    pub steps: Vec<ProtocolStep>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MouseIdentity {

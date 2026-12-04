@@ -130,7 +130,7 @@ async fn read_settings(state: tauri::State<'_,Shared>) -> Result<Settings,String
 }
 
 #[tauri::command]
-async fn apply_lighting(app:tauri::AppHandle, state:tauri::State<'_,Shared>, lighting:Lighting) -> Result<Lighting,String> {
+async fn apply_lighting(app:tauri::AppHandle, state:tauri::State<'_,Shared>, lighting:Lighting, iso_layout:Option<bool>) -> Result<Lighting,String> {
     let state=state.inner().clone();
     blocking(move || {
         let mut session=state.lock().map_err(|e|e.to_string())?;
@@ -141,7 +141,7 @@ async fn apply_lighting(app:tauri::AppHandle, state:tauri::State<'_,Shared>, lig
             session.device_state_mut(&keyboard)?.baseline.get_or_insert_with(||current.clone());
             remember(&app,&mut session,&keyboard,Undo::Lighting{lighting:current})?;
         }
-        keyboard.set_lighting(&lighting)
+        keyboard.set_lighting_for_layout(&lighting,iso_layout.unwrap_or(false))
     }).await
 }
 
@@ -225,7 +225,7 @@ async fn read_colors(state:tauri::State<'_,Shared>)->Result<Vec<u8>,String>{
 }
 
 #[tauri::command]
-async fn apply_colors(app:tauri::AppHandle,state:tauri::State<'_,Shared>,colors:Vec<u8>)->Result<Vec<u8>,String>{
+async fn apply_colors(app:tauri::AppHandle,state:tauri::State<'_,Shared>,colors:Vec<u8>,iso_layout:Option<bool>)->Result<Vec<u8>,String>{
     if colors.len()!=384{return Err("Mapa RGB inválido".into());}
     let state=state.inner().clone();
     blocking(move||{
@@ -236,7 +236,7 @@ async fn apply_colors(app:tauri::AppHandle,state:tauri::State<'_,Shared>,colors:
             let lighting=keyboard.lighting()?;
             remember(&app,&mut session,&keyboard,Undo::Colors{data:old,lighting})?;
         }
-        keyboard.write_colors(&colors)
+        keyboard.write_colors_for_layout(&colors,iso_layout.unwrap_or(false))
     }).await
 }
 
@@ -443,24 +443,48 @@ async fn undo_mouse_change(app:tauri::AppHandle,state:tauri::State<'_,Shared>,de
     }).await
 }
 
+fn open_browser(url: &str) -> Result<(), String> {
+    let mut command = match std::env::consts::OS {
+        "linux" => { let mut c=std::process::Command::new("xdg-open"); c.arg(url); c },
+        "windows" => { let mut c=std::process::Command::new("rundll32.exe"); c.args(["url.dll,FileProtocolHandler",url]); c },
+        "macos" => { let mut c=std::process::Command::new("open"); c.arg(url); c },
+        _ => return Err("No se pudo abrir el navegador del sistema.".into()),
+    };
+    let status=command.status().map_err(|e|format!("No se pudo abrir el navegador: {e}"))?;
+    if !status.success() { return Err("No se pudo abrir el navegador del sistema.".into()); }
+    Ok(())
+}
+
 #[tauri::command]
-async fn open_repository() -> Result<(),String> {
-    blocking(|| {
-        let url="https://github.com/markawaii/zerokey";
-        let mut command=match std::env::consts::OS {
-            "linux" => { let mut c=std::process::Command::new("xdg-open"); c.arg(url); c },
-            "windows" => { let mut c=std::process::Command::new("rundll32.exe"); c.args(["url.dll,FileProtocolHandler",url]); c },
-            "macos" => { let mut c=std::process::Command::new("open"); c.arg(url); c },
-            _ => return Err("No se pudo abrir el navegador del sistema.".into()),
-        };
-        let status=command.status().map_err(|e|format!("No se pudo abrir el repositorio: {e}"))?;
-        if !status.success() { return Err("No se pudo abrir el repositorio en el navegador.".into()); }
-        Ok(())
-    }).await
+async fn open_repository() -> Result<(), String> {
+    blocking(|| open_browser("https://github.com/markawaii/zerokey")).await
+}
+
+#[tauri::command]
+async fn check_app_update() -> Result<zerokey::updates::UpdateStatus, String> {
+    zerokey::updates::check().await
+}
+
+#[tauri::command]
+async fn open_update_release(version: String) -> Result<(), String> {
+    let url=zerokey::updates::release_url(&version)?;
+    blocking(move || open_browser(&url)).await
+}
+
+#[tauri::command]
+async fn collect_diagnostics(mouse:Option<zerokey::mouse::MouseIdentity>,context:Option<String>)->Result<String,String>{
+    blocking(move||zerokey::diagnostics::collect(mouse,context)).await
+}
+#[tauri::command]
+fn copy_diagnostics(app:tauri::AppHandle,text:String)->Result<(),String>{
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    if text.len()>256*1024{return Err("El diagnóstico supera el tamaño permitido.".into());}
+    app.clipboard().write_text(text).map_err(|error|format!("No se pudo copiar el diagnóstico: {error}"))
 }
 
 fn main() {
     let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop_preferences::show_main(app)));
     #[cfg(target_os = "windows")]
     let builder = builder.plugin(tauri_plugin_autostart::Builder::new().app_name("ZeroKey").build());
@@ -483,7 +507,11 @@ fn main() {
             read_mouse,
             apply_mouse_change,
             undo_mouse_change,
+            collect_diagnostics,
+            copy_diagnostics,
             open_repository,
+            check_app_update,
+            open_update_release,
             grant_usb_access,
             select_device,
             read_settings,

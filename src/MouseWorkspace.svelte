@@ -1,4 +1,7 @@
 <script lang="ts">
+import DiagnosticButton from './DiagnosticButton.svelte';
+import ToastNotice from './ToastNotice.svelte';
+import ErrorAlert from './ErrorAlert.svelte';
 import ConsoleIcon from './ConsoleIcon.svelte';
 import {onMount} from 'svelte';
 import {invoke} from '@tauri-apps/api/core';
@@ -8,7 +11,7 @@ import {type MouseDevice,type MouseColor,type MouseState,type MouseStatus,type M
 let {device,locale=$bindable('en'),color=$bindable('black'),onback,preview=false,readOnly=false}:{device:MouseDevice;locale:Locale;color:MouseColor;onback:()=>void;preview?:boolean;readOnly?:boolean}=$props();
 function t(message:string){return translate(locale,message);}
 let selectedDevice=$state<MouseDevice|null>(null),telemetry=$state<MouseStatus|null>(null);
-let connectionState=$state<'checking'|'connected'|'disconnected'>('checking');
+let connectionState=$state<'checking'|'connected'|'unreadable'|'disconnected'>('checking');
 const currentDevice=$derived(selectedDevice??device);
 const nativeBackend=$derived(currentDevice.identity.service_owner.startsWith('hidpp-native-'));
 const connected=$derived(!readOnly&&(preview||connectionState==='connected'));
@@ -35,7 +38,7 @@ function markDisconnected(){
 }
 async function load(){await run(async()=>{
  try{const next=preview?demoMouseState(currentDevice):await invoke<MouseState&{can_undo?:boolean}>('read_mouse',{device:currentDevice.identity});if(!disposed)acceptState(next);}
- catch(e){markDisconnected();throw e;}
+ catch(e){connectionState='unreadable';canUndo=false;throw e;}
 });}
 async function refreshConnection(){
  if(preview||disposed||busy||refreshing)return;
@@ -43,22 +46,31 @@ async function refreshConnection(){
  try{
    let status:MouseStatus;
    try{status=await invoke<MouseStatus>('mouse_status',{device:currentDevice.identity});}
-   catch{
+   catch(statusError){
      if(disposed||busy)return;
-     if(markDisconnected())return;
      const discovery=await invoke<MouseDiscovery>('list_mice');
      if(disposed||busy)return;
-     const match=findReconnectedMouse(currentDevice,discovery.devices);
-     if(!match)return;
-     status={device:match,battery:null};
+     const exact=discovery.devices.find(candidate=>candidate.identity.path===currentDevice.identity.path&&candidate.identity.connection===currentDevice.identity.connection&&candidate.identity.service_owner===currentDevice.identity.service_owner);
+     const match=exact??findReconnectedMouse(currentDevice,discovery.devices);
+     if(!match){
+       if(discovery.available&&!discovery.error&&(!discovery.present||discovery.devices.length>0)){markDisconnected();return;}
+       connectionState='unreadable';canUndo=false;error=String(discovery.error??statusError);return;
+     }
+     if(exact){
+       // Enumeration still sees this device: a failed status request is not a disconnect.
+       connectionState='unreadable';canUndo=false;error=String(statusError);return;
+     }
+     // Reopen a reconnected instance only after matching the unique model and serial.
+     status={device:match,battery:null};connectionState='disconnected';
    }
    if(disposed||busy)return;
+   if(connectionState==='unreadable')return;
    if(connectionState!=='connected'){
      const next=await invoke<MouseState&{can_undo?:boolean}>('read_mouse',{device:status.device.identity});
      if(disposed||busy)return;
      acceptState(next);error='';lastBackup='';message=t('Mouse reconnected. Settings were reloaded; unsaved edits were discarded.');
    }else{telemetry=status;selectedDevice=status.device;}
- }catch{if(!disposed&&!busy)markDisconnected();}
+ }catch(e){if(!disposed&&!busy){connectionState='unreadable';canUndo=false;error=String(e);}}
  finally{refreshing=false;}
 }
 function chooseProfile(event:Event){profileIndex=Number((event.target as HTMLSelectElement).value);populate(profile);}
@@ -103,14 +115,12 @@ onMount(()=>{
   <main>
     <header>
       <div class="header-left"><h1>{t(section==='performance'?'Performance':section==='buttons'?'Buttons':'Device')}</h1></div>
-      <div class="header-actions">
+      <div class="header-actions"><DiagnosticButton {locale} mouse={currentDevice.identity} context={error}/>
 
       </div>
     </header>
-    <div aria-live="polite">
-      {#if error}<div class="notice error mouse-notice"><span>{t(error)}</span><button disabled={busy} onclick={load}>{t('Retry')}</button></div>
-      {:else if message}<div class="notice mouse-notice">{t(message)}</div>{/if}
-    </div>
+    <ErrorAlert mouse={currentDevice.identity} message={error} title="Ajustes del ratón" action={load} actionLabel="Reintentar" actionDisabled={busy}/>
+    <ToastNotice message={message}/>
     {#if !data}
       <section class="panel"><p>{busy?t('Reading mouse settings…'):t('Mouse settings are unavailable.')}</p></section>
     {:else}

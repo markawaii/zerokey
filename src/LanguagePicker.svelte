@@ -73,5 +73,6 @@ function blur(event:FocusEvent){if(!event.relatedTarget||!root.contains(event.re
 .language-option.highlighted{background:var(--surface-elevated);color:var(--text)}
 .language-option[aria-selected=true]{border-left-color:var(--amber);color:var(--amber)}
 .language-option[aria-selected=true].highlighted{background:#ffb54712}
+@media(max-width:600px){.language-menu{left:0;right:auto}}
 @media(prefers-reduced-motion:reduce){.language-arrow{transition:none}}
 </style>

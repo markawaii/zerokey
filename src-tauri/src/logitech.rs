@@ -45,11 +45,19 @@ pub fn effect_colors(light: &Lighting) -> Result<Vec<u8>> {
 }
 
 pub fn color_reports(colors: &[u8]) -> Result<Vec<Vec<u8>>> {
+    color_reports_for_layout(colors, false)
+}
+pub fn color_reports_for_layout(colors: &[u8], iso: bool) -> Result<Vec<Vec<u8>>> {
     if colors.len() != 384 {
         return Err("Se requieren 128 colores RGB".into());
     }
-    let leds: Vec<Led> = serde_json::from_str(include_str!("../../src/g513-layout.json"))
+    let mut leds: Vec<Led> = serde_json::from_str(include_str!("../../src/g513-layout.json"))
         .map_err(|e| e.to_string())?;
+    if iso {
+        // ISO Non-US #/~ and Non-US backslash are distinct HID LED addresses.
+        for led in &mut leds { if led.hid == 0x31 { led.hid = 0x32; } }
+        leds.push(Led { slot:104, hid:0x64 });
+    }
     let mut reports = Vec::new();
     for chunk in leds.chunks(14) {
         let mut report = vec![0u8; 64];
@@ -68,7 +76,10 @@ pub fn color_reports(colors: &[u8]) -> Result<Vec<Vec<u8>>> {
 }
 
 pub fn send_colors(transport: &impl OutputTransport, colors: &[u8]) -> Result<()> {
-    for report in color_reports(colors)? {
+    send_colors_for_layout(transport, colors, false)
+}
+pub fn send_colors_for_layout(transport: &impl OutputTransport, colors: &[u8], iso: bool) -> Result<()> {
+    for report in color_reports_for_layout(colors, iso)? {
         if transport.write_report(&report)? != report.len() {
             return Err("G513: escritura HID incompleta; vuelve a aplicar los colores.".into());
         }
@@ -126,6 +137,21 @@ mod tests {
             reports[8],
             [vec![0x11, 0xff, 0x0c, 0x5a], vec![0; 16]].concat()
         );
+    }
+    #[test]
+    fn iso_packets_address_the_extra_key_and_keep_ansi_output_unchanged() {
+        let mut colors=vec![0;384];
+        colors[43*3..43*3+3].copy_from_slice(&[20,40,60]);
+        colors[104*3..104*3+3].copy_from_slice(&[70,80,90]);
+        let ansi=color_reports(&colors).unwrap();
+        assert_eq!(ansi,color_reports_for_layout(&colors,false).unwrap());
+        let iso=color_reports_for_layout(&colors,true).unwrap();
+        let entries:Vec<_>=iso[..iso.len()-1].iter().flat_map(|p|p[8..].chunks_exact(4)).filter(|v|v[0]!=0).collect();
+        assert_eq!(entries.len(),105);
+        assert!(!entries.iter().any(|v|v[0]==0x31));
+        assert!(entries.iter().any(|v|*v==[0x32,20,40,60]));
+        assert!(entries.iter().any(|v|*v==[0x64,70,80,90]));
+        assert_eq!(iso.last(),ansi.last());
     }
     #[test]
     fn invalid_data_disconnects_and_short_writes_never_commit() {

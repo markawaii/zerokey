@@ -14,6 +14,7 @@ struct Hidpp<T> {
     software: u8,
     timeout_ms: u64,
     features: BTreeMap<u16, u8>,
+    diagnostic: Option<MouseReadDiagnostics>,
 }
 impl<T: ReportIo> Hidpp<T> {
     fn new(io: T, index: u8) -> Self {
@@ -23,9 +24,35 @@ impl<T: ReportIo> Hidpp<T> {
             software: 0,
             timeout_ms: 1200,
             features: BTreeMap::new(),
+            diagnostic: None,
         }
     }
     fn request(&mut self, feature: u8, function: u8, params: &[u8]) -> Result<Vec<u8>> {
+        let started = std::time::Instant::now();
+        let feature_id = if feature == 0 {
+            Some(0)
+        } else {
+            self.features
+                .iter()
+                .find(|(_, index)| **index == feature)
+                .map(|(id, _)| *id)
+        };
+        let result = self.exchange(feature, function, params);
+        if let Some(diagnostic) = &mut self.diagnostic {
+            if diagnostic.steps.len() < 256 {
+                diagnostic.steps.push(ProtocolStep {
+                    device_index: self.index,
+                    feature_id,
+                    feature_index: feature,
+                    function,
+                    elapsed_ms: started.elapsed().as_millis() as u64,
+                    error: result.as_ref().err().cloned(),
+                });
+            }
+        }
+        result
+    }
+    fn exchange(&mut self, feature: u8, function: u8, params: &[u8]) -> Result<Vec<u8>> {
         if params.len() > 16 || function & 15 != 0 {
             return Err("Invalid HID++ request".into());
         }
@@ -398,8 +425,33 @@ fn encode_mapping(mapping: &MouseMapping, restoring: bool) -> Result<[u8; 4]> {
     }
 }
 impl<T: ReportIo> Hidpp<T> {
+    fn read_diagnostics(&mut self, device: MouseDevice) -> MouseReadDiagnostics {
+        self.diagnostic = Some(MouseReadDiagnostics {
+            stage: "read".into(),
+            ..Default::default()
+        });
+        let result = self.snapshot(device);
+        let mut diagnostic = self.diagnostic.take().unwrap_or_default();
+        match result {
+            Ok(snapshot) => {
+                diagnostic.stage = "complete".into();
+                diagnostic.profile_count = Some(snapshot.state.profiles.len());
+                diagnostic.onboard_mode = snapshot.state.onboard_mode;
+            }
+            Err(error) => diagnostic.error = Some(error),
+        }
+        diagnostic
+    }
     fn snapshot(&mut self, device: MouseDevice) -> Result<Snapshot> {
         let description = self.call(0x8100, 0, &[])?;
+        if let Some(diagnostic) = &mut self.diagnostic {
+            diagnostic.stage = "profile_description".into();
+            if description.len() >= 9 {
+                diagnostic.onboard_description = Some(
+                    serde_json::json!({"memory_model":description[0],"profile_format":description[1],"macro_format":description[2],"profile_count":description[3],"button_count":description[5],"sector_count":description[6],"sector_size":u16::from_be_bytes([description[7],description[8]])}),
+                );
+            }
+        }
         if description.len() < 10
             || description[0] != 1
             || !matches!(description[1], 1 | 2 | 3 | 5)
@@ -431,8 +483,15 @@ impl<T: ReportIo> Hidpp<T> {
         if mode == 1 && (active == 0 || active > count as u16 || current_dpi > 4) {
             return Err("Mouse reported an invalid active profile or DPI level. Reconnect it and close other configuration programs.".into());
         }
+        if let Some(diagnostic) = &mut self.diagnostic {
+            diagnostic.stage = "profile_directory".into();
+            diagnostic.onboard_mode = Some(mode == 1);
+        }
         let directory = self.sector(0, size)?;
         check_crc(&directory).map_err(|e|format!("{e} Onboard memory must contain initialized profiles; use G HUB to initialize onboard memory first."))?;
+        if let Some(diagnostic) = &mut self.diagnostic {
+            diagnostic.stage = "profile_capabilities".into();
+        }
         let rates = if self.feature(0x8060)? != 0 {
             let mask = self.call(0x8060, 0, &[])?[0];
             (1u8..=8)
@@ -450,6 +509,9 @@ impl<T: ReportIo> Hidpp<T> {
         let mut profiles = Vec::new();
         let mut raw = Vec::new();
         let mut addresses = std::collections::BTreeSet::new();
+        if let Some(diagnostic) = &mut self.diagnostic {
+            diagnostic.stage = "profiles".into();
+        }
         for i in 0..count {
             let entry = &directory[i * 4..i * 4 + 4];
             let address = u16::from_be_bytes([entry[0], entry[1]]);
@@ -906,6 +968,29 @@ mod windows {
         let (mut hid, device) = open(identity)?;
         Ok(hid.snapshot(device)?.state)
     }
+    pub fn diagnose(identity: &MouseIdentity) -> MouseReadDiagnostics {
+        let _guard = match IO_LOCK.lock() {
+            Ok(value) => value,
+            Err(_) => {
+                return MouseReadDiagnostics {
+                    stage: "access_lock".into(),
+                    error: Some("HID++ access lock failed".into()),
+                    ..Default::default()
+                }
+            }
+        };
+        let (mut hid, device) = match open(identity) {
+            Ok(value) => value,
+            Err(error) => {
+                return MouseReadDiagnostics {
+                    stage: "open_and_identity".into(),
+                    error: Some(error),
+                    ..Default::default()
+                }
+            }
+        };
+        hid.read_diagnostics(device)
+    }
     pub fn status(identity: &MouseIdentity) -> Result<MouseStatus> {
         let _guard = IO_LOCK.lock().map_err(|_| "HID++ access lock failed")?;
         let (mut hid, device) = open(identity)?;
@@ -926,7 +1011,7 @@ mod windows {
     }
 }
 #[cfg(target_os = "windows")]
-pub use windows::{apply, discovery, read, status};
+pub use windows::{apply, diagnose, discovery, read, status};
 
 #[cfg(test)]
 mod tests {
@@ -1291,6 +1376,32 @@ mod tests {
         assert!(!native_endpoint(0x046d, 1, 2));
         assert!(!native_endpoint(0x046d, 0xff00, 1));
         assert!(native_endpoint(0x046d, 0xff00, 2));
+    }
+    #[test]
+    fn diagnostics_locate_crc_failure_without_mode_or_flash_writes() {
+        let fixture = Fixture::new(255);
+        fixture.0.borrow_mut().sectors.get_mut(&0).unwrap()[20] ^= 1;
+        let mut hid = Hidpp::new(&fixture, 1);
+        let report = hid.read_diagnostics(device());
+        assert_eq!(report.stage, "profile_directory");
+        assert!(report.error.as_deref().unwrap().contains("CRC"));
+        assert_eq!(
+            report.onboard_description.as_ref().unwrap()["sector_size"],
+            255
+        );
+        assert!(report
+            .steps
+            .iter()
+            .any(|step| step.feature_id == Some(0x8100) && step.function == 0x50));
+        assert!(!fixture
+            .0
+            .borrow()
+            .sent
+            .iter()
+            .any(|packet| packet[2] == 5 && matches!(packet[3] & 0xf0, 0x10 | 0x60 | 0x70 | 0x80)));
+        let encoded = serde_json::to_value(&report).unwrap();
+        assert!(encoded.get("sectors").is_none());
+        assert!(encoded.get("buttons").is_none());
     }
     #[test]
     fn profiles_and_limits_are_read_without_implicitly_switching_modes() {
