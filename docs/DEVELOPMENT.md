@@ -87,7 +87,8 @@ Los paquetes se generan dentro de `src-tauri/target/release/bundle/`. La automat
 
 ```text
 src/                    Interfaz Svelte, modelos y capacidades
-src-tauri/src/lib.rs    Detección USB y controladores
+src-tauri/src/lib.rs    Detección USB y tipo Keyboard
+src-tauri/src/drivers/  Contrato KeyboardDriver y un módulo por protocolo de teclado
 src-tauri/src/advanced.rs
                         Mapas de teclas, macros, RGB y pantalla
 src-tauri/src/main.rs   Comandos Tauri y estado de la aplicación

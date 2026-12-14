@@ -56,7 +56,7 @@ New device integrations must include functional Linux and Windows implementation
 5. Run controlled hardware checks and add a report using [the compatibility template](docs/COMPATIBILITY.md#physical-test-report). Start with a narrow function set and restore the original configuration.
 6. Document limits and asset sources. Do not list a simulated model as physically verified. Code from other projects needs compatible licensing and preserved attribution.
 
-Start with an internal driver reviewed through a PR. An external plugin SDK is not required for contributions at this stage. The next architectural milestone is a shared capability/driver contract exercised by existing protocols, before adding more families.
+Start with an internal driver reviewed through a PR. An external plugin SDK is not required for contributions at this stage. Keyboard protocols implement the `KeyboardDriver` trait in `src-tauri/src/drivers/`; mice and headsets do not share a contract yet.
 
 ## Reporting hardware results
 
