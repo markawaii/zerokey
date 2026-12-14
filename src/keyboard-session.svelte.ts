@@ -194,6 +194,7 @@ export class KeyboardSession{
       this.screen.reset();
       this.dirtyColors=false;this.canUndo=false;this.lightChanged=false;
       this.colors=[];this.matrix=[];this.events=[];this.selected=[0];this.keySlot=0;
+      this.fnLayer=false;this.macroIndex=0;this.repeat=1;this.macroEditable=true;
       this.needsUsbPermission=false;
       this.offlineMode=readOnly;
       let settings:Settings;
