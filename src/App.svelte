@@ -5,6 +5,7 @@ import AlertHost from './AlertHost.svelte';
 import DiagnosticHost from './DiagnosticHost.svelte';
 import ConsoleIcon from './ConsoleIcon.svelte';
 import ConsoleBar from './ConsoleBar.svelte';
+import AppFooter from './AppFooter.svelte';
 import DeviceHub from './DeviceHub.svelte';
 import KeyboardBoard from './KeyboardBoard.svelte';
 import LightingPanel from './LightingPanel.svelte';
@@ -138,7 +139,7 @@ onMount(()=>{
 <ErrorAlert message={kb.g513SaveError} title="Distribución física" severity="warning" action={kb.persistG513Layout}/>
 <ToastNotice message={status.message}/>
 <ConsoleBar bind:locale {view} {devices} {mice} {headsets} settings={kb.settings} {selectedMouse} {selectedHeadset} disabled={locked}
-  onhub={backToHub} onopenkeyboard={dev=>kb.open(dev)} onopenmouse={dev=>openMouse(dev)} onopenheadset={openHeadset} onerror={text=>{status.error=text;}}/>
+  onhub={backToHub} onopenkeyboard={dev=>kb.open(dev)} onopenmouse={dev=>openMouse(dev)} onopenheadset={openHeadset}/>
 
 {#if view === 'hub'}
   <DeviceHub {locale} bind:deviceSearch {devices} {mice} {headsets} {mouseColor} showDisconnected={developmentMode} busy={status.busy}
@@ -173,14 +174,14 @@ onMount(()=>{
         <h1>{t(kb.tabs.find(tab=>tab.id===kb.section)?.label??'')}</h1>
 
         {#if kb.section==='lighting'}
-          <div class="segmented">
-            <button class:chosen={kb.lightTab==='effects'} onclick={()=>kb.lightTab='effects'}>{t("Efectos")}</button>
-            <button class:chosen={kb.lightTab==='perkey'} onclick={()=>kb.lightTab='perkey'}>{t("Por tecla")}</button>
+          <div class="segmented" role="group" aria-label={t("Vista")}>
+            <button class:chosen={kb.lightTab==='effects'} aria-pressed={kb.lightTab==='effects'} disabled={locked} onclick={()=>kb.lightTab='effects'}>{t("Efectos")}</button>
+            <button class:chosen={kb.lightTab==='perkey'} aria-pressed={kb.lightTab==='perkey'} disabled={locked} onclick={()=>kb.lightTab='perkey'}>{t("Por tecla")}</button>
           </div>
         {:else if kb.section==='keys'}
-          <div class="segmented">
-            <button class:chosen={!kb.fnLayer} disabled={status.busy} onclick={()=>kb.setFnLayer(false)}>{t("Principal")}</button>
-            <button class:chosen={kb.fnLayer} disabled={status.busy} onclick={()=>kb.setFnLayer(true)}>{t("Capa Fn")}</button>
+          <div class="segmented" role="group" aria-label={t("Vista")}>
+            <button class:chosen={!kb.fnLayer} aria-pressed={!kb.fnLayer} disabled={locked} onclick={()=>kb.setFnLayer(false)}>{t("Principal")}</button>
+            <button class:chosen={kb.fnLayer} aria-pressed={kb.fnLayer} disabled={locked} onclick={()=>kb.setFnLayer(true)}>{t("Capa Fn")}</button>
           </div>
         {/if}
       </div>
@@ -243,3 +244,5 @@ onMount(()=>{
   </main>
 </div>
 {/if}
+
+<AppFooter {locale} onerror={text=>{status.error=text;}}/>

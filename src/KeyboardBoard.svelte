@@ -59,11 +59,14 @@ function photoBounds(rect:{x:number;y:number;width:number;height:number}){
 }
 const photoImageBounds=$derived(photoBounds(isG513?{x:0,y:0,width:1384,height:1038}:{x:0,y:0,width:1774,height:887}));
 const photoScreenBounds=$derived(photoBounds({x:1586,y:593,width:82,height:75}));
+// Diagram frame: 800 units wide. The height follows the layout so 60–65 % boards
+// have no empty band; the X85 keeps its frame because its TFT is placed in it.
+const diagramHeight=$derived(hasScreen?330:Math.min(330,Math.max(...layout.map(key=>key.y+key.height))+20));
 // Photo coordinates are visual only; USB slots and HID codes stay in the device layout.
 function keyBounds(key:KeyDef){
   if(showPhoto){const positions=isG513?g513PhotoLayout:x85PhotoLayout;return photoBounds(positions[key.code as keyof typeof positions]);}
   if(isG513)return {left:key.x/11.52,top:key.y/3.58,width:key.width/11.52,height:key.height/3.58};
-  return {left:(key.x+15)/8,top:(key.y+10)/3.3,width:key.width/8,height:key.height/3.3};
+  return {left:(key.x+15)/8,top:(key.y+10)/diagramHeight*100,width:key.width/8,height:key.height/diagramHeight*100};
 }
 </script>
 
@@ -134,7 +137,7 @@ function keyBounds(key:KeyDef){
   </div>
 
   <div class="board-viewport" class:photo-viewport={showPhoto}>
-    <div class="board" class:photo-board={showPhoto} class:g513-board={isG513} style:aspect-ratio={showPhoto?`${photoFrame.width} / ${photoFrame.height}`:isG513?'1152 / 358':null}>
+    <div class="board" class:photo-board={showPhoto} class:g513-board={isG513} style:aspect-ratio={showPhoto?`${photoFrame.width} / ${photoFrame.height}`:isG513?'1152 / 358':`800 / ${diagramHeight}`} style:--board-ratio={showPhoto?photoFrame.width/photoFrame.height:isG513?1152/358:800/diagramHeight}>
       {#if showPhoto}<img class="keyboard-photo" src={activePhoto} alt="" draggable="false"
         style:left={photoImageBounds.left+'%'} style:top={photoImageBounds.top+'%'}
         style:width={photoImageBounds.width+'%'} style:height={photoImageBounds.height+'%'}/>{/if}
@@ -175,7 +178,7 @@ function keyBounds(key:KeyDef){
       {/each}
 
       {#if hasKnob&&!showPhoto}
-        <div class="knob" class:knob-65={!hasScreen} title={t("Perilla de volumen")}><i></i></div>
+        <div class="knob" class:knob-65={!hasScreen} style:top={!hasScreen?(330*0.098/diagramHeight*100)+'%':null} title={t("Perilla de volumen")}><i></i></div>
       {/if}
 
       {#if hasScreen}

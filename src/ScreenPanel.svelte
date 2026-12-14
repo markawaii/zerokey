@@ -56,11 +56,11 @@ function slotName(slot:number){return slot===0?t('Imagen'):t('GIF animado');}
         </button>
       {/each}
     </div>
-    <label class="file-drop" for="screen-file">
+    <label class="file-drop" class:disabled={busy} for="screen-file">
       <span class="file-drop-icon" aria-hidden="true"><ConsoleIcon name="upload" size={24}/></span>
       <strong>{screen.name||t("Seleccionar PNG, JPG o GIF (máx. 5 MB)")}</strong>
+      <input id="screen-file" class="file-input" type="file" accept="image/png,image/jpeg,image/gif" disabled={busy} onchange={onfile}/>
     </label>
-    <input id="screen-file" class="file-input" type="file" accept="image/png,image/jpeg,image/gif" disabled={busy} onchange={onfile}/>
   </section>
 </div>
   <section class="panel screen-inspector"><h2 class="console-caption">{t('Encuadre y transmisión')}</h2>

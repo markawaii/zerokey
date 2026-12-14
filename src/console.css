@@ -46,7 +46,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .online-dot.experimental-dot { background: var(--amber); }
 .console-caption { font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 /* Device hub */
-.hub-shell { min-height: calc(100dvh - 48px); background: var(--bg); }
+.hub-shell { min-height: calc(100dvh - 48px - var(--footer-height)); background: var(--bg); }
 .hub-stage-head { display: flex; align-items: center; flex-wrap: nowrap; gap: 18px; height: 58px; min-height: 58px; padding: 12px 24px; border-bottom: 1px solid var(--border); overflow: hidden; }
 .hub-stage-head h1 { font-size: 17px; font-weight: 600; }
 .hub-search { margin-left: auto; max-width: 360px; height: 34px; border-radius: 0; background: var(--surface-input); }
@@ -74,9 +74,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .capability-chips .dim { border-style: dashed; background: transparent; }
 .hub-empty { border-radius: 0; background: var(--surface-input); border-color: var(--border); }
 /* Shared workspace rail */
-.shell, .shell.headset-workspace { grid-template-columns: 56px minmax(0,1fr); min-height: calc(100dvh - 48px); height: auto; }
-.shell > aside { position: sticky; top: 48px; height: calc(100dvh - 48px); padding: 10px 0; gap: 10px; align-items: center; background: var(--surface); }
-.shell > aside > .brand { display: none; }
+.shell, .shell.headset-workspace { grid-template-columns: 56px minmax(0,1fr); min-height: calc(100dvh - 48px - var(--footer-height)); height: auto; }
+.shell > aside { position: sticky; top: 48px; height: calc(100dvh - 48px - var(--footer-height)); padding: 10px 0; gap: 10px; align-items: center; background: var(--surface); }
 .shell > aside .device-switch-btn { width: 40px; min-height: 36px; justify-content: center; padding: 0; border: 1px solid var(--border-bright); border-radius: 0; background: var(--surface-input); }
 .shell > aside .device-switch-btn > strong, .shell > aside .device-switch-btn > i { display: none; }
 .shell > aside .back-arrow { margin: 0; font-size: 24px; color: var(--muted); }
@@ -102,7 +101,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .shell .mouse-dpi-levels button.chosen, .shell .mouse-button-list > button.chosen { background: #ffb54712; }
 /* Keyboard canvas and inspector fill the available workspace height. */
 .console-editor { display: grid; grid-template-columns: minmax(0,1fr) 324px; align-items: stretch; flex: 1; gap: 0; margin: -16px -24px -24px; }
-.console-editor .keyboard-card { border: 0; border-right: 1px solid var(--border); border-radius: 0; background-color: var(--bg); background-image: linear-gradient(var(--border) 1px, transparent 1px),linear-gradient(90deg,var(--border) 1px, transparent 1px); background-size: 24px 24px; display: flex; flex-direction: column; min-height: calc(100dvh - 107px); }
+.console-editor .keyboard-card { border: 0; border-right: 1px solid var(--border); border-radius: 0; background-color: var(--bg); background-image: linear-gradient(var(--border) 1px, transparent 1px),linear-gradient(90deg,var(--border) 1px, transparent 1px); background-size: 24px 24px; display: flex; flex-direction: column; min-height: calc(100dvh - 107px - var(--footer-height)); }
 .console-editor .stage-bar { background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 16px; }
 .console-editor .board-viewport { flex: 1; display: grid; align-items: center; padding: 32px 24px; overflow: hidden; }
 .console-editor .board { min-width: 0; width: 100%; max-width: 950px; margin: auto; }
@@ -126,7 +125,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* The headset keeps its own scroll region for live telemetry and DSP controls. */
 :root { --text: #e9e7e2; }
-.shell.headset-workspace { height: calc(100dvh - 48px); min-height: 0; grid-template-rows: minmax(0,1fr); }
+.shell.headset-workspace { height: calc(100dvh - 48px - var(--footer-height)); min-height: 0; grid-template-rows: minmax(0,1fr); }
 .shell.headset-workspace > main { padding: 0; gap: 0; }
 .shell.headset-workspace > main > header { top: 0; margin: 0; }
 .shell.headset-workspace > aside { height: 100%; top: 0; }
@@ -139,7 +138,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .shell .photo-board .physical-key.remapped { border-color: var(--amber); }
 .shell .photo-board .physical-key:hover:not(:disabled), .shell .photo-board .physical-key:focus-visible { outline-color: var(--amber); background: #ffb54726; }
 
-.console-version { color: var(--muted); font: 10px var(--mono); }
 
 /* Local IBM Plex assets: the reference typography also works offline in Tauri. */
 @font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('./assets/fonts/IBMPlexSans-Regular.woff2') format('woff2'); }
@@ -151,10 +149,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 html, body, #app { height: 100%; }
 body { overflow: hidden; }
 /* Each workspace scrolls its own content and keeps its chrome in place. */
-.hub-shell { height: calc(100dvh - 48px); min-height: 0; overflow: hidden; }
+.hub-shell { height: calc(100dvh - 48px - var(--footer-height)); min-height: 0; overflow: hidden; }
 .hub-stage-head { flex-shrink: 0; }
 .hub-content { flex: 1; min-height: 0; overflow-y: auto; align-items: stretch; }
-.shell { height: calc(100dvh - 48px); min-height: 0; }
+.shell { height: calc(100dvh - 48px - var(--footer-height)); min-height: 0; }
 .shell > aside { position: relative; top: 0; height: 100%; min-height: 0; }
 .shell > main { height: 100%; min-height: 0; overflow: hidden; padding: 0; gap: 0; }
 .shell > main > header { position: relative; top: 0; min-height: 58px; margin: 0; padding: 12px 24px; }
@@ -188,9 +186,7 @@ body { overflow: hidden; }
 .shell .profiles button { border-radius: 0; }
 .shell .notice { background: var(--surface-elevated); border-color: var(--border-bright); color: var(--text-secondary); }
 .shell .notice.error { background: #ff6b5e0f; border-color: #ff6b5e55; color: #ffb8b0; }
-.shell .notice.perm-bar { background: #ffb5470f; border-color: #ffb54755; }
 .shell .notice:not(.error):not(.perm-bar):not(.capability-note) { top: 57px; right: 24px; bottom: auto; max-width: min(520px,70vw); z-index: 65; border-color: #5fd38d66; color: var(--emerald); background: var(--surface); }
-.shell .mouse-notice { position: static !important; max-width: none !important; margin: 12px 24px 0; }
 progress { appearance: none; border: 1px solid var(--border-bright); height: 7px; border-radius: 0; background: var(--surface-input); }
 progress::-webkit-progress-bar { background: var(--surface-input); }
 progress::-webkit-progress-value { background: var(--amber); }
@@ -325,6 +321,9 @@ progress::-moz-progress-bar { background: var(--amber); }
 .shell .slot-thumbnail { border-radius: 0; color: var(--muted); display: grid; place-items: center; }
 .shell .file-drop-icon { display: grid; place-items: center; color: var(--amber); float: none; }
 .shell .file-drop:focus-within { border-color: var(--amber); }
+.shell .file-drop:has(.file-input:focus-visible) { outline: 2px solid var(--amber); outline-offset: 2px; }
+.shell .file-drop.disabled { cursor: not-allowed; opacity: .55; }
+.shell .file-drop { position: relative; }
 @media (prefers-reduced-motion: reduce) {
  .shell > aside nav button > span.rail-label { transition: none; }
 }
@@ -372,10 +371,29 @@ progress::-moz-progress-bar { background: var(--amber); }
 .native-mouse-mode > span { min-width: 0; line-height: 1.5; }
 .native-mouse-mode > button { flex-shrink: 0; }
 
-.hub-discovery-error { padding: 12px 16px; border-color: #ff6b5e55; color: #ffb8b0; }
-
 .keyboard-layout-choice{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--bg)}
 .keyboard-layout-choice label{display:flex;align-items:center;gap:10px;margin:0;font-size:12px;color:var(--text-secondary)}
 .keyboard-layout-choice select{max-width:100%;width:auto;min-height:32px;font-size:12px}
 .keyboard-layout-choice small{max-width:300px;line-height:1.5;font-size:12px;color:var(--muted)}
 .console-editor .board:not(.photo-board) .physical-key.iso-enter{clip-path:polygon(0 0,100% 0,100% 100%,17.143% 100%,17.143% 52%,0 52%)}
+
+/* Inspector columns: the legacy grid used align-items:start, which made each
+   row of the flex column shrink to its content instead of the panel width. */
+.console-editor .effects-grid, .console-editor .key-controls, .macro-inspector .inspector-fields { align-items: stretch; }
+.console-editor .effects-grid > div, .console-editor .key-controls > div { width: 100%; }
+.console-editor .effects-grid select, .console-editor .key-controls select { width: 100%; }
+.console-editor .effect-color-row .mod-chip, .console-editor .effect-color-row input[type=color] { height: 32px; box-sizing: border-box; }
+.shell .button.secondary:disabled { opacity: 1; background: transparent; border-color: var(--border); color: #8a877f; cursor: not-allowed; }
+.console-editor .lighting-note { flex-shrink: 0; margin: 0 0 16px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+/* Fit the keyboard to the canvas in both directions, keeping its proportions. */
+.console-editor .board-viewport { container-type: size; padding: 24px; place-items: center; }
+.console-editor .board { width: min(100cqw, 100cqh * var(--board-ratio, 2.42)); max-width: none; margin: 0; }
+
+/* Status footer: app version and repository link, always visible. */
+:root { --footer-height: 26px; }
+.app-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: var(--footer-height); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 14px; background: var(--surface); border-top: 1px solid var(--border); color: var(--muted); font: 11px var(--mono); }
+.app-footer .repo-link { display: inline-flex; align-items: center; gap: 6px; height: 20px; min-height: 0; padding: 0 6px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--text-secondary); font: inherit; text-decoration: none; }
+.app-footer .repo-link:hover { color: var(--text); border-color: var(--border-bright); background: var(--surface-input); }
+.app-footer .repo-link:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.app-footer .repo-link img { filter: invert(1); opacity: .8; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

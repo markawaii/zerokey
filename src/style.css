@@ -116,100 +116,6 @@ aside {
   min-width: 0;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 6px;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  color: var(--cyan);
-  background: rgba(0, 184, 252, 0.14);
-  border: 1px solid rgba(0, 184, 252, 0.4);
-  border-radius: 6px;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-}
-
-.brand strong {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #ffffff;
-}
-
-.brand strong span {
-  font-weight: 400;
-  color: var(--cyan);
-}
-
-.brand .ver {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 9px;
-  color: #5d697e;
-}
-
-.device-list {
-  display: grid;
-  gap: 4px;
-}
-
-.device-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: #11151f;
-  text-align: left;
-  width: 100%;
-}
-
-.device-item.selectable:hover:not(:disabled) {
-  border-color: rgba(0, 184, 252, 0.45);
-  background: #151b28;
-}
-
-.device-item.connected {
-  border-color: rgba(0, 184, 252, 0.45);
-  background: rgba(0, 184, 252, 0.08);
-}
-
-.device-item > i {
-  width: 6px;
-  height: 6px;
-  background: #4b5568;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.device-item > i.online {
-  background: var(--emerald);
-  box-shadow: 0 0 7px var(--emerald);
-}
-
-.device-item strong {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: #edf2f9;
-  line-height: 1.1;
-}
-
-.device-item small {
-  display: block;
-  color: var(--muted);
-  font-size: 9px;
-  font-family: var(--mono);
-  margin-top: 2px;
-}
-
 nav {
   display: grid;
   gap: 3px;
@@ -304,18 +210,6 @@ header {
   gap: 14px;
 }
 
-.preview-pill {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(245, 166, 35, 0.18);
-  border: 1px solid rgba(245, 166, 35, 0.35);
-  color: #ffd166;
-}
-
 .header-actions {
   display: flex;
   gap: 10px;
@@ -395,8 +289,7 @@ header {
   border-radius: 999px;
 }
 
-.status i,
-.mint-dot {
+.status i {
   display: inline-block;
   width: 5px;
   height: 5px;
@@ -412,11 +305,6 @@ header {
 .status.connected i {
   background: var(--emerald);
   box-shadow: 0 0 6px var(--emerald);
-}
-
-.mint-dot {
-  background: var(--cyan);
-  box-shadow: 0 0 6px var(--cyan);
 }
 
 .icon-button {
@@ -468,13 +356,6 @@ header {
   font-size: 12px;
   line-height: 1.5;
   box-shadow: none;
-}
-
-.notice.perm-bar {
-  display: flex;
-  justify-content: space-between;
-  background: rgba(0, 184, 252, 0.1);
-  border-color: rgba(0, 184, 252, 0.35);
 }
 
 .notice.error {
@@ -1160,12 +1041,6 @@ input[type="checkbox"] {
 }
 
 /* Macros Studio */
-.macro-toolbar {
-  display: grid;
-  grid-template-columns: 180px 130px 1fr auto;
-  gap: 14px;
-  align-items: end;
-}
 
 .memory {
   padding: 0 4px 2px;
@@ -1260,11 +1135,6 @@ progress {
 }
 
 /* TFT Screen Module */
-.screen-grid {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 14px;
-}
 
 .screen-preview {
   display: flex;
@@ -1402,7 +1272,13 @@ progress {
 }
 
 .file-input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
 }
 
 .field-row {
@@ -1482,31 +1358,6 @@ hr {
   background:
     radial-gradient(circle at 50% 0%, rgba(0, 184, 252, 0.08) 0%, transparent 50%),
     var(--bg);
-}
-
-.hub-header {
-  height: 48px;
-  padding: 0 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.icon-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-}
-
-.icon-btn:hover:not(:disabled) {
-  color: #ffffff;
-  border-color: var(--cyan);
 }
 
 .hub-content {
@@ -1662,29 +1513,6 @@ hr {
   font-size: 12px;
 }
 
-.hub-demo-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 4px;
-}
-
-.hub-demo-links button {
-  background: transparent;
-  border: 0;
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: #9fb0c7;
-  font-size: 11px;
-}
-
-.hub-demo-links button:hover {
-  color: var(--cyan-bright);
-  background: rgba(0, 184, 252, 0.08);
-}
-
 /* Compact Sidebar Device Switch Button */
 .device-switch-btn {
   display: flex;
@@ -1725,14 +1553,10 @@ hr {
   .effects-grid {
     grid-template-columns: 1fr 1fr;
   }
-  .macro-toolbar {
-    grid-template-columns: 1fr 1fr;
-  }
   .macro-record-bar {
     grid-template-columns: 1fr;
   }
-  .device-grid,
-  .screen-grid {
+  .device-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1748,7 +1572,6 @@ hr {
 }
 
 /* Header controls share the same height and restrained surface treatment. */
-.hub-tools { display: flex; align-items: center; gap: 8px; }
 .repo-link {
   display: inline-flex;
   align-items: center;
@@ -1790,11 +1613,6 @@ hr {
 /* Superlight configuration uses the same surfaces and controls as keyboards. */
 .mouse-hub-card .mini-board-wrap, .headset-hub-card .mini-board-wrap { display: grid; place-items: center; }
 .mouse-hub-card .hub-card-label { flex-wrap: wrap; }
-.mouse-service-note { max-width: 620px; margin-top: 18px; }
-.mouse-service-note p { margin: 8px 0; color: var(--muted); font-size: 12px; }
-.mouse-service-note code,.mouse-service-note small { display: block; font-size: 11px; overflow-wrap: anywhere; margin-top: 5px; }
-.mouse-service-note small { color: var(--muted); }
-.mouse-notice { position: static !important; display: flex; margin-bottom: 14px; box-shadow: none; }
 .mouse-profile-bar { display: flex; align-items: end; gap: 16px; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; }
 .mouse-profile-bar > div:first-child { min-width: 220px; }
 .mouse-profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -1864,21 +1682,15 @@ hr {
 
 .mouse-settings { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mouse-telemetry { display: grid; gap: 10px; justify-items: center; margin: 14px 0; }
-.mouse-connection-label { color: var(--muted); font-size: 11px; }
 .mouse-battery { display: flex; gap: 8px; align-items: center; color: var(--cyan-bright); }
 .mouse-battery strong { color: #f0f4f8; font: 13px var(--mono); }
 .mouse-battery span { color: var(--muted); font-size: 11px; }
 .mouse-battery.low { color: var(--amber); }
-.mouse-connection-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.mouse-connection-note span { flex: 1; min-width: 180px; }
 
 .device-settings { border: 0; margin: 0; padding: 0; min-width: 0; }
 .online-dot.offline-dot { background: #8490a5; box-shadow: none; }
 .hub-card.offline-card { border-style: dashed; }
 .hub-card.offline-card .hub-card-label small { color: var(--muted); }
-
-.hub-header { display: grid; grid-template-columns: 1fr minmax(180px,360px) 1fr; gap: 18px; min-height: 64px; height: auto; padding: 12px 24px; }
-.hub-tools { justify-self: end; }
 .hub-search { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; border: 1px solid var(--border-bright); border-radius: 8px; padding: 0 11px; background: var(--surface-input); color: var(--muted); }
 .hub-search:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 2px #00b8fc16; }
 .hub-search svg { flex: none; }
@@ -1906,8 +1718,5 @@ header .segmented { min-height: var(--header-control-height); padding: 3px; alig
 header .segmented button { padding: 4px 11px; font-size: 11px; line-height: 1.25; }
 header .profiles { height: var(--header-control-height); padding-block: 3px; }
 header .profiles button { height: 28px; }
-.hub-header { min-height: var(--header-height); grid-template-columns: minmax(120px,1fr) minmax(240px,420px) minmax(220px,1fr); gap: 18px; padding: 14px 24px; }
-.hub-header .brand { padding: 0; }
-.hub-header .brand strong { font-size: 14px; }
 .hub-search { height: var(--header-control-height); border-color: var(--border); }
 .hub-search input { height: 100%; font-size: 12px; }

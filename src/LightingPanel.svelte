@@ -80,15 +80,15 @@ function t(message:string){return translate(locale,message);}
   </div>
 {:else}
   <section class="panel compact-panel">
-    {#if isG513}<p class="muted">{t('Experimental G513: static RGB and per-key lighting. Values are local to this session; hardware readback and recovery are unavailable.')}</p>{/if}
+    {#if isG513}<p class="muted lighting-note">{t('Experimental G513: static RGB and per-key lighting. Values are local to this session; hardware readback and recovery are unavailable.')}</p>{/if}
     <div class="effects-grid">
       <div>
         <label for="effect">{t("Efecto")}</label>
         <select id="effect" bind:value={mode} disabled={!hasSettings||busy} onchange={onsaveglobal}>
           {#each effects as e,i}{#if !isG513||[0,1].includes(i)}<option value={i}>{t(e)}</option>{/if}{/each}
         </select>
-        <div class="quick-effects">
-          {#each (isG513?[0,1]:[1,2,4,8,13,15]) as preset}
+        {#if !isG513}<div class="quick-effects">
+          {#each [1,2,4,8,13,15] as preset}
             <button
               type="button"
               class="effect-chip"
@@ -99,7 +99,7 @@ function t(message:string){return translate(locale,message);}
               {t(effects[preset]??'')}
             </button>
           {/each}
-        </div>
+        </div>{/if}
       </div>
 
       <div>

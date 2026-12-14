@@ -194,6 +194,7 @@ export class KeyboardSession{
       this.screen.reset();
       this.dirtyColors=false;this.canUndo=false;this.lightChanged=false;
       this.colors=[];this.matrix=[];this.events=[];this.selected=[0];this.keySlot=0;
+      this.fnLayer=false;this.macroIndex=0;this.repeat=1;this.macroEditable=true;
       this.needsUsbPermission=false;
       this.offlineMode=readOnly;
       let settings:Settings;
@@ -366,13 +367,13 @@ export class KeyboardSession{
     this.info(this.t("Iluminación restaurada."));
   });
   changeProfile=(profile:number)=>this.run(async()=>{
-    const t=this.t,readback=this.capabilities.lighting_readback;
+    const readback=this.capabilities.lighting_readback;
     this.canUndo=readback;
     const settings=await this.call<Settings>('select_profile',{profile});
     this.settings=settings;
     this.populate(settings.lighting);
     await this.loadSection();
-    this.info(readback?t("Perfil ")+(profile+1)+t(" activo."):t("Selección de perfil ")+(profile+1)+t(" enviada sin lectura de confirmación."));
+    this.info(readback?`Perfil ${profile+1} activo.`:`Selección de perfil ${profile+1} enviada sin lectura de confirmación.`);
   });
   saveKey=()=>this.run(async()=>{
     if(!this.settings)return;
