@@ -42,7 +42,7 @@ function t(message:string){return translate(locale,message);}
       <select id="action-type" bind:value={actionType} disabled={busy||!hasSettings}>
         <option value="key">{t("Tecla")}</option>
         <option value="shortcut">{t("Atajo de teclado")}</option>
-        <option value="media">Multimedia</option>
+        <option value="media">{t("Multimedia")}</option>
         <option value="mouse">{t("Botón del ratón")}</option>
         <option value="macro">Macro</option>
         <option value="disabled">{t("Sin función")}</option>
