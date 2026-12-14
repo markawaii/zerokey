@@ -173,14 +173,14 @@ onMount(()=>{
         <h1>{t(kb.tabs.find(tab=>tab.id===kb.section)?.label??'')}</h1>
 
         {#if kb.section==='lighting'}
-          <div class="segmented">
-            <button class:chosen={kb.lightTab==='effects'} onclick={()=>kb.lightTab='effects'}>{t("Efectos")}</button>
-            <button class:chosen={kb.lightTab==='perkey'} onclick={()=>kb.lightTab='perkey'}>{t("Por tecla")}</button>
+          <div class="segmented" role="group" aria-label={t("Vista")}>
+            <button class:chosen={kb.lightTab==='effects'} aria-pressed={kb.lightTab==='effects'} disabled={locked} onclick={()=>kb.lightTab='effects'}>{t("Efectos")}</button>
+            <button class:chosen={kb.lightTab==='perkey'} aria-pressed={kb.lightTab==='perkey'} disabled={locked} onclick={()=>kb.lightTab='perkey'}>{t("Por tecla")}</button>
           </div>
         {:else if kb.section==='keys'}
-          <div class="segmented">
-            <button class:chosen={!kb.fnLayer} disabled={status.busy} onclick={()=>kb.setFnLayer(false)}>{t("Principal")}</button>
-            <button class:chosen={kb.fnLayer} disabled={status.busy} onclick={()=>kb.setFnLayer(true)}>{t("Capa Fn")}</button>
+          <div class="segmented" role="group" aria-label={t("Vista")}>
+            <button class:chosen={!kb.fnLayer} aria-pressed={!kb.fnLayer} disabled={locked} onclick={()=>kb.setFnLayer(false)}>{t("Principal")}</button>
+            <button class:chosen={kb.fnLayer} aria-pressed={kb.fnLayer} disabled={locked} onclick={()=>kb.setFnLayer(true)}>{t("Capa Fn")}</button>
           </div>
         {/if}
       </div>

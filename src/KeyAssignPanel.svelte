@@ -31,7 +31,7 @@ function t(message:string){return translate(locale,message);}
   <div class="selected-key-card">
     <div class="selected-cap">{selectedKey?.label||t("Espacio")}</div>
     <div>
-      <span class="dock-label">{selectedKey?.code} · {fnLayer?t("CAPA FN"):'PRINCIPAL'}</span>
+      <span class="dock-label">{selectedKey?.code} · {fnLayer?t("CAPA FN"):t("PRINCIPAL")}</span>
       <strong>{actionLabel||t("Sin leer")}</strong>
     </div>
   </div>
@@ -57,12 +57,12 @@ function t(message:string){return translate(locale,message);}
         </select>
       {:else if actionType==='media'}
         <label for="media">{t("Acción multimedia")}</label>
-        <select id="media" bind:value={media}>
+        <select id="media" bind:value={media} disabled={busy||!hasSettings}>
           {#each mediaKeys as k}<option value={k.id}>{t(k.label??'')}</option>{/each}
         </select>
       {:else if actionType==='mouse'}
         <label for="mouse">{t("Botón")}</label>
-        <select id="mouse" bind:value={mouse}>
+        <select id="mouse" bind:value={mouse} disabled={busy||!hasSettings}>
           <option value={240}>{t("Izquierdo")}</option>
           <option value={241}>{t("Derecho")}</option>
           <option value={242}>{t("Central")}</option>
@@ -71,7 +71,7 @@ function t(message:string){return translate(locale,message);}
         </select>
       {:else if actionType==='macro'}
         <label for="assign-macro">{t("Macro guardada")}</label>
-        <select id="assign-macro" bind:value={assignMacro}>
+        <select id="assign-macro" bind:value={assignMacro} disabled={busy||!hasSettings}>
           {#each Array.from({length:50},(_,i)=>i) as i}<option value={i}>Macro {i+1}</option>{/each}
         </select>
       {/if}
@@ -91,7 +91,7 @@ function t(message:string){return translate(locale,message);}
     {#if actionType==='macro'}
       <div>
         <label for="playback">{t("Reproducción")}</label>
-        <select id="playback" bind:value={playback}>
+        <select id="playback" bind:value={playback} disabled={busy||!hasSettings}>
           <option value={0}>{t("Repeticiones")}</option>
           <option value={1}>{t("Alternar on/off")}</option>
           <option value={2}>{t("Mientras se pulsa")}</option>

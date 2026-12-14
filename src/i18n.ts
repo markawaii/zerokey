@@ -357,6 +357,11 @@ export const messages: Record<string, string> = {
   "Efectos": "Effects",
   "Por tecla": "Per key",
   "Principal": "Main",
+  "PRINCIPAL": "MAIN",
+  "Vista": "View",
+  "Volumen": "Volume",
+  "Ayuda": "Help",
+  "Compatibilidad": "Compatibility",
   "Capa Fn": "Fn layer",
   "Perfil del teclado": "Keyboard profile",
   "PERFIL": "PROFILE",
@@ -538,10 +543,6 @@ export const messages: Record<string, string> = {
   "Espera evento ": "Event delay ",
   "Eliminar evento ": "Remove event ",
   "Código ": "Code ",
-  "Perfil ": "Profile ",
-  " activo.": " active.",
-  "Selección de perfil ": "Profile selection ",
-  " enviada sin lectura de confirmación.": " sent without readback.",
   " guardada.": " saved.",
   "Copia guardada: ": "Backup saved: "
 };
