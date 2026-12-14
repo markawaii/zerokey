@@ -313,8 +313,7 @@ impl Service {
         let mut inner = self.inner.lock().map_err(|e| AudioError::new("dsp", e))?;
         if matches!(change, Change::Enable { enabled: false, .. }) {
             #[cfg(target_os = "linux")]
-            if inner.runtime.as_ref().is_some_and(|r| r.id == id) {
-                let mut r = inner.runtime.take().unwrap();
+            if let Some(mut r) = inner.runtime.take_if(|r| r.id == id) {
                 if let Err(e) = r.stop() {
                     inner.last_error = Some((id.into(), e));
                 }
@@ -703,18 +702,16 @@ mod platform {
                 closed: false,
             };
             let result = (|| {
-                s.input
+                let input = s
+                    .input
                     .as_mut()
-                    .ok_or_else(|| AudioError::new("dsp", "No control pipe"))?
+                    .ok_or_else(|| AudioError::new("dsp", "No control pipe"))?;
+                input
                     .write_all(
                         format!("load-module libpipewire-module-filter-chain {args}\n").as_bytes(),
                     )
                     .map_err(|e| AudioError::new("dsp", e))?;
-                s.input
-                    .as_mut()
-                    .unwrap()
-                    .flush()
-                    .map_err(|e| AudioError::new("dsp", e))?;
+                input.flush().map_err(|e| AudioError::new("dsp", e))?;
                 let deadline = Instant::now() + Duration::from_secs(5);
                 loop {
                     if s.child
@@ -779,7 +776,7 @@ mod platform {
             let node = data
                 .iter()
                 .find(|n| n["id"].as_u64() == Some(self.node.0))
-                .unwrap();
+                .ok_or_else(|| AudioError::new("dsp", "Processing node disappeared"))?;
             let mut actual = BTreeMap::new();
             if let Some(props) = node["info"]["params"]["Props"].as_array() {
                 for prop in props {
