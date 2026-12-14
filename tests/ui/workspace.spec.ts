@@ -14,7 +14,7 @@ for(const width of [1060,1180,1440]) {
         expect(image!.y+image!.height).toBeLessThanOrEqual(frame!.y+frame!.height);
         await expect(page.locator('.superlight-photo svg')).toHaveCSS('object-fit','contain');
       }
-      await expect(page.locator('.console-bar .repo-link')).toHaveAttribute('href','https://github.com/markawaii/zerokey');
+      await expect(page.locator('.app-footer .repo-link')).toHaveAttribute('href','https://github.com/markawaii/zerokey');
       await expect(header.locator('.status')).toHaveCount(0);
       await expect(page.locator('.local-badge')).toHaveCount(0);
       await page.evaluate(()=>scrollTo(0,400));
@@ -94,5 +94,27 @@ for(const [width,height] of [[1176,850],[1920,1080]]) {
     expect(Math.min(gapX,gapY)).toBeLessThanOrEqual(50);
     expect(gapX).toBeGreaterThanOrEqual(46);
     expect(gapY).toBeGreaterThanOrEqual(46);
+  });
+}
+
+for(const [width,height] of [[1060,600],[1176,850],[1440,900],[1920,1080]]) {
+  test(`footer stays visible without covering the inspector at ${width}x${height}`,async({healthyPage:page})=>{
+    await page.setViewportSize({width,height});
+    await page.goto('/?preview=1');
+    const footer=page.locator('.app-footer');
+    await expect(footer).toContainText('v');
+    await expect(footer.locator('.repo-link')).toHaveAttribute('href','https://github.com/markawaii/zerokey');
+    await expect(page.locator('.console-bar .repo-link, .console-version')).toHaveCount(0);
+    for(const model of ['x85-pro','logitech-superlight']) {
+      await page.locator(`[data-model="${model}"]`).click();
+      const bar=await footer.boundingBox();
+      expect(Math.round(bar!.y+bar!.height)).toBe(height);
+      if(model==='x85-pro') {
+        const apply=await page.locator('.compact-panel .panel-actions .button.primary').boundingBox();
+        expect(apply!.y+apply!.height).toBeLessThanOrEqual(bar!.y);
+        await page.getByTitle('Switch keyboard').click();
+      }
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight)).toBe(true);
   });
 }

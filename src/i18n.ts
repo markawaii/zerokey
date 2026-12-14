@@ -358,6 +358,7 @@ export const messages: Record<string, string> = {
   "Por tecla": "Per key",
   "Principal": "Main",
   "PRINCIPAL": "MAIN",
+  "Versión": "Version",
   "Multimedia": "Media",
   "Vista": "View",
   "Volumen": "Volume",

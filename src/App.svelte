@@ -5,6 +5,7 @@ import AlertHost from './AlertHost.svelte';
 import DiagnosticHost from './DiagnosticHost.svelte';
 import ConsoleIcon from './ConsoleIcon.svelte';
 import ConsoleBar from './ConsoleBar.svelte';
+import AppFooter from './AppFooter.svelte';
 import DeviceHub from './DeviceHub.svelte';
 import KeyboardBoard from './KeyboardBoard.svelte';
 import LightingPanel from './LightingPanel.svelte';
@@ -138,7 +139,7 @@ onMount(()=>{
 <ErrorAlert message={kb.g513SaveError} title="Distribución física" severity="warning" action={kb.persistG513Layout}/>
 <ToastNotice message={status.message}/>
 <ConsoleBar bind:locale {view} {devices} {mice} {headsets} settings={kb.settings} {selectedMouse} {selectedHeadset} disabled={locked}
-  onhub={backToHub} onopenkeyboard={dev=>kb.open(dev)} onopenmouse={dev=>openMouse(dev)} onopenheadset={openHeadset} onerror={text=>{status.error=text;}}/>
+  onhub={backToHub} onopenkeyboard={dev=>kb.open(dev)} onopenmouse={dev=>openMouse(dev)} onopenheadset={openHeadset}/>
 
 {#if view === 'hub'}
   <DeviceHub {locale} bind:deviceSearch {devices} {mice} {headsets} {mouseColor} showDisconnected={developmentMode} busy={status.busy}
@@ -243,3 +244,5 @@ onMount(()=>{
   </main>
 </div>
 {/if}
+
+<AppFooter {locale} onerror={text=>{status.error=text;}}/>
