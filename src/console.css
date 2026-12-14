@@ -386,3 +386,6 @@ progress::-moz-progress-bar { background: var(--amber); }
 .console-editor .effect-color-row .mod-chip, .console-editor .effect-color-row input[type=color] { height: 32px; box-sizing: border-box; }
 .shell .button.secondary:disabled { opacity: 1; background: transparent; border-color: var(--border); color: #8a877f; cursor: not-allowed; }
 .console-editor .lighting-note { flex-shrink: 0; margin: 0 0 16px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+/* Fit the keyboard to the canvas in both directions, keeping its proportions. */
+.console-editor .board-viewport { container-type: size; padding: 24px; place-items: center; }
+.console-editor .board { width: min(100cqw, 100cqh * var(--board-ratio, 2.42)); max-width: none; margin: 0; }

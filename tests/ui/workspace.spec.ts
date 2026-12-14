@@ -81,3 +81,18 @@ test('console tabs switch devices and reveal the selected tab in the minimum des
   await page.locator('.console-logo').click();
   await expect(page.locator('.hub-shell')).toBeVisible();
 });
+
+for(const [width,height] of [[1176,850],[1920,1080]]) {
+  test(`keyboard scales to fill the canvas at ${width}x${height}`,async({healthyPage:page})=>{
+    await page.setViewportSize({width,height});
+    await page.goto('/?preview=1');
+    await page.locator('[data-model="x85-pro"]').click();
+    const viewport=await page.locator('.board-viewport').boundingBox();
+    const board=await page.locator('.board').boundingBox();
+    // The keyboard reaches the limiting edge of the canvas (24px padding), never past it.
+    const gapX=viewport!.width-board!.width, gapY=viewport!.height-board!.height;
+    expect(Math.min(gapX,gapY)).toBeLessThanOrEqual(50);
+    expect(gapX).toBeGreaterThanOrEqual(46);
+    expect(gapY).toBeGreaterThanOrEqual(46);
+  });
+}
