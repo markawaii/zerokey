@@ -357,7 +357,11 @@ fn apply_surround(
         ));
     }
     let current = audio_status(io)?;
-    let previous = current.surround.as_ref().unwrap().value;
+    let previous = current
+        .surround
+        .as_ref()
+        .ok_or_else(|| MonitorError::new("protocol", "The headset did not report its 7.1 state"))?
+        .value;
     let (enabled, undo) = match change {
         HardwareChange::Surround { enabled } => (enabled, false),
         HardwareChange::UndoSurround => (

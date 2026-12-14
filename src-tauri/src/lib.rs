@@ -2,6 +2,7 @@ use hidapi::{HidApi, HidDevice};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::{Mutex, OnceLock}, thread, time::Duration};
 pub mod advanced;
+pub mod drivers;
 pub mod logitech;
 pub mod preferences;
 pub mod updates;
@@ -191,7 +192,7 @@ pub struct Keyboard {
     pub serial_number: Option<String>,
 }
 
-fn hid_error(e: impl std::fmt::Display) -> String {
+pub(crate) fn hid_error(e: impl std::fmt::Display) -> String {
     #[cfg(target_os = "linux")]
     return format!("No se pudo acceder al teclado. Comprueba el cable, el modo USB y la regla udev de Linux. Detalle: {e}");
     #[cfg(not(target_os = "linux"))]
@@ -255,7 +256,7 @@ pub fn lighting_packet(light: &Lighting) -> Result<[u8; 65]> {
     Ok(packet)
 }
 
-fn normalize_rgb(rgb: [u8; 3]) -> [u8; 3] {
+pub(crate) fn normalize_rgb(rgb: [u8; 3]) -> [u8; 3] {
     if rgb == [250, 255, 250] { [255, 255, 255] } else { rgb }
 }
 
@@ -364,7 +365,7 @@ impl Keyboard {
             self.spec.device_id, self.spec.protocol, &self.uid, self.serial_number.as_deref())
     }
 
-    fn with_gk6x_state<T>(&self, work: impl FnOnce(&mut Gk6xSoftState) -> T) -> Result<T> {
+    pub(crate) fn with_gk6x_state<T>(&self, work: impl FnOnce(&mut Gk6xSoftState) -> T) -> Result<T> {
         let mut states = gk6x_states().lock().map_err(|e| e.to_string())?;
         if self.spec.protocol == Protocol::LogitechG513 {
             let st = states.entry(self.uid.clone()).or_insert_with(|| Gk6xSoftState {
@@ -402,34 +403,14 @@ impl Keyboard {
     }
 
     fn read_hw_id(&self) -> Result<u32> {
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let data = self.query(0x8f, &[])?;
-                let id = u32::from_le_bytes(data[1..5].try_into().unwrap());
-                if id != self.spec.device_id {
-                    return Err(format!("Revisión sin soporte: ID {id} (esperado {}).", self.spec.device_id));
-                }
-                Ok(id)
-            }
-            Protocol::LogitechG513 => Ok(0), // Identity comes from the exact VID/PID and vendor endpoint.
-            Protocol::SemitekGk6x => {
-                let _ = self.gk6x_exchange(0x01, 0x09, &[]);
-                if let Ok(resp) = self.gk6x_exchange(0x01, 0x08, &[]) {
-                    let model_id = u32::from_le_bytes(resp[8..12].try_into().unwrap());
-                    if model_id != 0 {
-                        return Ok(model_id);
-                    }
-                }
-                Ok(656801922)
-            }
-        }
+        self.spec.protocol.driver().read_hw_id(self)
     }
 
-    fn check_id(&self) -> Result<()> {
+    pub(crate) fn check_id(&self) -> Result<()> {
         self.read_hw_id().map(|_| ())
     }
 
-    fn query(&self, op: u8, args: &[u8]) -> Result<Vec<u8>> {
+    pub(crate) fn query(&self, op: u8, args: &[u8]) -> Result<Vec<u8>> {
         if self.spec.protocol != Protocol::Yc3121 { return Err("Consulta incompatible con este protocolo".into()); }
         let packet = read_packet(op, args)?;
         thread::sleep(Duration::from_millis(20));
@@ -445,165 +426,24 @@ impl Keyboard {
     }
 
     pub fn lighting(&self) -> Result<Lighting> {
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let r = self.query(0x87, &[])?;
-                Ok(Lighting {
-                    mode: r[1].min(24),
-                    speed: 5u8.saturating_sub(r[2].min(5)).min(4),
-                    brightness: r[3].min(4),
-                    option: r[4],
-                    rgb: normalize_rgb([r[5], r[6], r[7]]),
-                })
-            }
-            Protocol::LogitechG513 => self.with_gk6x_state(|st| st.lighting.clone()),
-            Protocol::SemitekGk6x => {
-                self.with_gk6x_state(|st| st.lighting.clone())
-            }
-        }
+        self.spec.protocol.driver().lighting(self)
     }
 
     pub fn settings(&self) -> Result<Settings> {
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let fw = self.query(0x80, &[])?;
-                let profile = self.query(0x85, &[])?[1];
-                let debounce = self.query(0x91, &[])?[2];
-                let sleep = self.query(0x92, &[])?;
-                Ok(Settings {
-                    device_uid: self.uid.clone(),
-                    model_id: self.spec.model_id.into(),
-                    model_name: self.spec.name.into(),
-                    vendor: self.spec.vendor.into(),
-                    device_id: self.spec.device_id,
-                    usb_id: format!("{:04x}:{:04x}", self.spec.vid, self.spec.pid),
-                    firmware: format!("{}.{:02x}", fw[2], fw[1]),
-                    profile,
-                    debounce,
-                    fn_slot: self.spec.fn_slot,
-                    has_screen: self.spec.has_screen,
-                    has_knob: self.spec.has_knob,
-                    capabilities: self.spec.protocol.capabilities(),
-                    sleep_seconds: std::array::from_fn(|i| u16::from_le_bytes([sleep[1+i*2],sleep[2+i*2]])),
-                    lighting: self.lighting()?,
-                })
-            }
-            Protocol::LogitechG513 => {
-                let light = self.lighting()?;
-                Ok(Settings {device_uid:self.uid.clone(),model_id:self.spec.model_id.into(),
-                    model_name:self.spec.name.into(),vendor:self.spec.vendor.into(),device_id:0,
-                    usb_id:"046d:c33c".into(),firmware:"unknown".into(),profile:0,debounce:0,
-                    fn_slot:255,has_screen:false,has_knob:false,sleep_seconds:[0;4],
-                    capabilities:self.spec.protocol.capabilities(),lighting:light})
-            }
-            Protocol::SemitekGk6x => {
-                let mut hw_id = 656801922;
-                let mut fw_major = 4u8;
-                let mut fw_minor = 3u8;
-                if let Ok(id) = self.read_hw_id() {
-                    hw_id = id;
-                    if let Ok(fw_resp) = self.gk6x_exchange(0x01, 0x01, &[]) {
-                        fw_minor = fw_resp[12];
-                        fw_major = fw_resp[13];
-                    }
-                    let _ = self.gk6x_exchange(0x01, 0x02, &[]);
-                }
-                let st = self.with_gk6x_state(|st| st.clone())?;
-                Ok(Settings {
-                    device_uid: self.uid.clone(),
-                    model_id: self.spec.model_id.into(),
-                    model_name: self.spec.name.into(),
-                    vendor: self.spec.vendor.into(),
-                    device_id: hw_id,
-                    usb_id: format!("{:04x}:{:04x}", self.spec.vid, self.spec.pid),
-                    firmware: format!("{}.{:02}", fw_major, fw_minor),
-                    profile: st.profile,
-                    debounce: 1,
-                    fn_slot: self.spec.fn_slot,
-                    has_screen: false,
-                    has_knob: false,
-                    sleep_seconds: [0, 0, 0, 0],
-                    capabilities: self.spec.protocol.capabilities(),
-                    lighting: st.lighting.clone(),
-                })
-            }
-        }
+        self.spec.protocol.driver().settings(self)
     }
 
     pub fn set_lighting(&self, light: &Lighting) -> Result<Lighting> {
         self.set_lighting_for_layout(light, false)
     }
     pub fn set_lighting_for_layout(&self, light: &Lighting, iso: bool) -> Result<Lighting> {
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let packet = lighting_packet(light)?;
-                self.check_id()?;
-                self.device.send_feature_report(&packet).map_err(hid_error)?;
-                thread::sleep(Duration::from_millis(1200));
-                let actual = self.lighting()?;
-                if !lighting_matches(&actual, light) {
-                    return Err("El teclado no devolvió el ajuste esperado. Usa Restaurar iluminación para volver a la copia inicial.".into());
-                }
-                Ok(actual)
-            }
-            Protocol::LogitechG513 => {
-                if !matches!(light.mode,0|1|13) || light.brightness>4 || (light.mode==13 && light.option!=0) {
-                    return Err("Ajuste G513 no compatible".into());
-                }
-                let colors = if light.mode == 13 {
-                    self.with_gk6x_state(|st| st.colors.clone())?
-                } else { logitech::effect_colors(light)? };
-                logitech::send_colors_for_layout(self, &colors, iso)?;
-                self.with_gk6x_state(|st| st.lighting = light.clone())?;
-                Ok(light.clone()) // Delivery only, not hardware readback.
-            }
-            Protocol::SemitekGk6x => {
-                let _ = lighting_packet(light)?;
-                self.check_id()?;
-                let (layer, saved_colors) = self.with_gk6x_state(|st| (st.profile + 1, st.colors.clone()))?;
-                if light.mode == 13 {
-                    self.gk6x_write_static_lighting(layer, &saved_colors)?;
-                } else {
-                    self.gk6x_write_dynamic_lighting(layer, light)?;
-                }
-                self.with_gk6x_state(|st| st.lighting = light.clone())?;
-                Ok(light.clone())
-            }
-        }
+        self.spec.protocol.driver().set_lighting(self, light, iso)
     }
 
     pub fn snapshot(&self) -> Result<Snapshot> {
         self.spec.protocol.require_readback()?;
         let settings = self.settings()?;
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let mut keys = Vec::new();
-                let mut function_keys = Vec::new();
-                let mut indices = std::collections::BTreeSet::new();
-                for (opcode, matrices) in [(0x89, &mut keys), (0x90, &mut function_keys)] {
-                    for profile in 0..3 {
-                        let mut data = Vec::new();
-                        for page in 0..8 { data.extend(self.query(opcode, &[profile, page])?); }
-                        for action in data.chunks_exact(4) {
-                            if action[0] == 9 && action[2] < 50 { indices.insert(action[2]); }
-                        }
-                        matrices.push(data);
-                    }
-                }
-                let mut custom_rgb = Vec::new();
-                for page in 0..6 { custom_rgb.extend(self.query(0x8c, &[0, page])?); }
-                let mut macros = std::collections::BTreeMap::new();
-                for index in indices {
-                    let mut data = Vec::new();
-                    for page in 0..4 { data.extend(self.query(0x8b, &[index, page])?); }
-                    macros.insert(index, data);
-                }
-                Ok(Snapshot {format:"zerokey-snapshot-v1".into(), settings, keys, function_keys,
-                    custom_rgb, referenced_macros:macros,
-                    omissions:vec!["Imágenes de pantalla".into(),"Firmware".into(),"Macros sin asignar".into()]})
-            }
-            Protocol::LogitechG513 | Protocol::SemitekGk6x => Err("Este teclado no dispone de una copia leída del hardware.".into()),
-        }
+        self.spec.protocol.driver().snapshot(self, settings)
     }
 }
 
