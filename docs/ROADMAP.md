@@ -20,7 +20,7 @@ Supuestos: un mantenedor principal, hardware limitado y colaboradores voluntario
 | GK61X Wired | Envío de RGB y selección de perfil implementados, sin lectura de confirmación | Validación física por revisión; investigar lectura y funciones restantes sin habilitarlas anticipadamente |
 | Calidad | CI de compilación y pruebas Rust/TypeScript; comprobaciones locales de interfaz y servicio simulado | Versionar las pruebas de interfaz y hacerlas portables; eliminar la dependencia de hardware real del fixture D-Bus de pruebas |
 | Colaboración | Repositorio, licencia MIT, guías de uso y desarrollo | Revisión de condiciones de terceros, guía de contribución, plantillas de solicitudes y reglas de revisión |
-| Mantenimiento | Separación inicial por protocolos y módulo de ratón | Dividir responsabilidades de `App.svelte` y definir un contrato común para nuevos controladores |
+| Mantenimiento | Contrato `KeyboardDriver` para los tres protocolos de teclado; `App.svelte` dividido en componentes; módulo de ratón aparte | Extender el contrato a ratones y audífonos |
 
 El archivo `src/assets/octicons-LICENSE` corresponde al icono de GitHub; no sustituye una licencia del código de ZeroKey. El código de ZeroKey se publica bajo la [licencia MIT](../LICENSE); los avisos y excepciones se detallan en [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Las fotos de producto requieren su propia procedencia y condiciones de uso.
 
@@ -128,7 +128,7 @@ Borrador de primer mensaje, para adaptar y revisar antes de enviar:
 - [x] Hacer portable la prueba D-Bus del ratón con HID/sysfs sintéticos y bus privado, sin debilitar la identidad en producción.
 - [x] Versionar pruebas de interfaz para desarrollo y producción: selección, desconexión, solo lectura, idiomas, cabeceras y selección RGB.
 - [x] Configurar CI para ejecutar ambas suites y conservar evidencia de interfaz.
-- [ ] Confirmar la primera ejecución de estas nuevas comprobaciones en GitHub Actions.
+- [x] Confirmar la primera ejecución de estas nuevas comprobaciones en GitHub Actions.
 - [x] Preparar [guía de contribución](../CONTRIBUTING.md), plantillas y [matriz de evidencia](COMPATIBILITY.md).
 
 **Validación local (2026-11-16):** compilación web sin errores ni advertencias, 27 pruebas Rust, 9 TypeScript, 10 de interfaz y una integración D-Bus aislada superadas. Chromium local seleccionado con la variable documentada; CI instala su versión correspondiente. No se ejecutaron escrituras en hardware para esta entrega.
@@ -141,13 +141,15 @@ Borrador de primer mensaje, para adaptar y revisar antes de enviar:
 2. Introducir un contrato interno mínimo en Rust para identidad, capacidades, lectura, validación, aplicación y recuperación. Empezar con los protocolos actuales y mantener el registro estático de modelos.
 3. Añadir pruebas que impidan anunciar funciones que un controlador no implementa. Adaptar la interfaz de forma gradual y mantener sus flujos existentes.
 
+**Estado (2026-12-14):** contrato `KeyboardDriver` en `src-tauri/src/drivers/` implementado por YC3121, Semitek GK6x y Logitech G513, con capacidades por driver y pruebas (PR #3). Pendiente: inventario completo de funciones (pantalla, DPI, frecuencia) y extender el contrato a ratones.
+
 **Cierre:** dos protocolos existentes cumplen el contrato y pasan las regresiones; un dispositivo puede añadirse con un descriptor/controlador y pruebas, sin condiciones específicas repartidas por la interfaz. No requiere un SDK ni plugins binarios externos.
 
 ### Entrega 3 — Mantenimiento y diagnóstico
 
-- Extraer de `App.svelte` el hub y después los espacios de teclado/iluminación/pantalla, en cambios pequeños con las mismas pruebas.
-- Añadir un diagnóstico exportable de solo lectura, sin números de serie ni rutas personales por defecto y sin envío automático.
-- Revisar cierre/reinicio durante escrituras y recuperación de errores, con pruebas de fallos e interrupciones antes de ampliar funciones.
+- [x] Extraer de `App.svelte` el hub y después los espacios de teclado/iluminación/pantalla, en cambios pequeños con las mismas pruebas. Hecho en PR #2 (componentes y `KeyboardSession`).
+- [x] Añadir un diagnóstico exportable de solo lectura, sin números de serie ni rutas personales por defecto y sin envío automático. Publicado en 0.2.3.
+- [ ] Revisar cierre/reinicio durante escrituras y recuperación de errores, con pruebas de fallos e interrupciones antes de ampliar funciones.
 
 **Cierre:** responsabilidades separadas, diagnóstico revisable y comportamiento de interrupciones documentado y probado. Las pruebas nativas siguen siendo independientes de las de navegador.
 
