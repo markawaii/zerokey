@@ -64,7 +64,7 @@ pub fn matrix_packets(profile:u8,fn_layer:bool,data:&[u8])->Result<Vec<[u8;65]>>
 }
 
 impl Keyboard {
-    fn send_advanced(&self,header:&[u8],tail:&[u8])->Result<()> {
+    pub(crate) fn send_advanced(&self,header:&[u8],tail:&[u8])->Result<()> {
         if self.spec.protocol != Protocol::Yc3121 {return Err("Comando incompatible con este protocolo".into());}
         self.device.send_feature_report(&packet(header,tail)?).map_err(super::hid_error)
     }
@@ -338,54 +338,21 @@ impl Keyboard {
     pub fn read_matrix(&self,profile:u8,fn_layer:bool)->Result<Vec<u8>>{
         self.spec.protocol.require_key_remapping()?;
         if profile>2{return Err("Perfil inválido".into());}
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let mut data=Vec::new();for page in 0..8{data.extend(self.query(if fn_layer{0x90}else{0x89},&[profile,page])?);}Ok(data)
-            }
-            Protocol::SemitekGk6x | Protocol::LogitechG513 => Err("El remapeo de este teclado todavía no está implementado.".into()),
-        }
+        self.spec.protocol.driver().read_matrix(self,profile,fn_layer)
     }
 
     pub fn write_matrix(&self,profile:u8,fn_layer:bool,data:&[u8])->Result<Vec<u8>> {
         self.spec.protocol.require_key_remapping()?;
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let packets=matrix_packets(profile,fn_layer,data)?;self.check_id()?;
-                for p in packets {self.device.send_feature_report(&p).map_err(super::hid_error)?;thread::sleep(Duration::from_millis(20));}
-                thread::sleep(Duration::from_secs(3));let actual=self.read_matrix(profile,fn_layer)?;
-                if actual!=data{return Err("El mapa leído no coincide con el escrito; la copia previa está guardada".into());}Ok(actual)
-            }
-            Protocol::SemitekGk6x | Protocol::LogitechG513 => Err("El remapeo de este teclado todavía no está implementado.".into()),
-        }
+        self.spec.protocol.driver().write_matrix(self,profile,fn_layer,data)
     }
 
     pub fn set_profile(&self,profile:u8)->Result<super::Settings>{
         if profile>2{return Err("Perfil inválido".into());}self.check_id()?;
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                self.send_advanced(&[5,profile],&[])?;thread::sleep(Duration::from_secs(3));
-                let settings=self.settings()?;if settings.profile!=profile{return Err("El teclado no confirmó el perfil".into());}Ok(settings)
-            }
-            Protocol::LogitechG513 => Err("El G513 no admite perfiles con este controlador.".into()),
-            Protocol::SemitekGk6x => {
-                // GK6X layers: Profile 0 = Base (1), Profile 1 = Layer1 (2), Profile 2 = Layer2 (3)
-                self.gk6x_write_stream(0x0b, profile + 1, 0, &[], false)?;
-                self.with_gk6x_state(|st| st.profile = profile)?;
-                self.settings()
-            }
-        }
+        self.spec.protocol.driver().set_profile(self,profile)
     }
 
     pub fn read_colors(&self)->Result<Vec<u8>>{
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let mut data=Vec::new();for page in 0..6{data.extend(self.query(0x8c,&[0,page])?);}Ok(data)
-            }
-            Protocol::LogitechG513 => self.with_gk6x_state(|st| st.colors.clone()),
-            Protocol::SemitekGk6x => {
-                self.with_gk6x_state(|st| st.colors.clone())
-            }
-        }
+        self.spec.protocol.driver().read_colors(self)
     }
 
     pub fn write_colors(&self,colors:&[u8])->Result<Vec<u8>>{
@@ -394,41 +361,13 @@ impl Keyboard {
     pub fn write_colors_for_layout(&self,colors:&[u8],iso:bool)->Result<Vec<u8>>{
         if colors.len()!=384{return Err("Se requieren 128 colores RGB".into());}
         self.check_id()?;
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let original=self.lighting()?;
-                self.set_lighting(&Lighting{mode:13,option:0,rgb:[0,200,200],..original})?;
-                for page in 0..7 {
-                    let start=page*56;let end=(start+56).min(colors.len());
-                    self.send_advanced(&[0x0c,0,0x80,1,page as u8],&colors[start..end])?;
-                    thread::sleep(Duration::from_millis(20));
-                }
-                thread::sleep(Duration::from_secs(3));let actual=self.read_colors()?;
-                if actual!=colors{return Err("Los colores leídos no coinciden. La copia previa está guardada".into());}Ok(actual)
-            }
-            Protocol::LogitechG513 => {
-                super::logitech::send_colors_for_layout(self,colors,iso)?;
-                self.with_gk6x_state(|st| {st.colors=colors.to_vec();st.lighting.mode=13;})?;
-                Ok(colors.to_vec())
-            }
-            Protocol::SemitekGk6x => {
-                let layer = self.with_gk6x_state(|st| st.profile + 1)?;
-                self.gk6x_write_static_lighting(layer, colors)?;
-                self.with_gk6x_state(|st| { st.colors = colors.to_vec(); st.lighting.mode = 13; })?;
-                Ok(colors.to_vec())
-            }
-        }
+        self.spec.protocol.driver().write_colors(self,colors,iso)
     }
 
     pub fn read_macro(&self,index:u8)->Result<MacroData>{
         self.spec.protocol.require_macros()?;
         if index>=50{return Err("Ranura de macro inválida".into());}
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                let mut data=Vec::new();for page in 0..4{data.extend(self.query(0x8b,&[index,page])?);}Ok(macro_decode(data))
-            }
-            Protocol::SemitekGk6x | Protocol::LogitechG513 => Err("Las macros de este teclado todavía no están implementadas.".into()),
-        }
+        self.spec.protocol.driver().read_macro(self,index)
     }
 
     pub fn write_macro(&self,index:u8,repeat:u16,events:&[MacroEvent])->Result<MacroData>{
@@ -440,18 +379,7 @@ impl Keyboard {
     pub fn write_macro_bytes(&self,index:u8,data:&[u8])->Result<MacroData>{
         self.spec.protocol.require_macros()?;
         if index>=50||data.len()!=256{return Err("Datos de macro inválidos".into());}self.check_id()?;
-        match self.spec.protocol {
-            Protocol::Yc3121 => {
-                for page in 0..5 {
-                    let start=page*56;let end=(start+56).min(data.len());
-                    self.send_advanced(&[0x16,index,page as u8,56,u8::from(page==4)],&data[start..end])?;
-                    thread::sleep(Duration::from_millis(20));
-                }
-                thread::sleep(Duration::from_secs(3));let actual=self.read_macro(index)?;
-                if actual.raw!=data{return Err("La macro leída no coincide con la escrita; se guardó la copia anterior".into());}Ok(actual)
-            }
-            Protocol::SemitekGk6x | Protocol::LogitechG513 => Err("Las macros de este teclado todavía no están implementadas.".into()),
-        }
+        self.spec.protocol.driver().write_macro(self,index,data)
     }
 
     pub fn sync_clock(&self,date:[u16;6])->Result<()> {

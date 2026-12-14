@@ -18,19 +18,8 @@ pub struct DeviceCapabilities {
 }
 
 impl Protocol {
-    pub const fn capabilities(self) -> DeviceCapabilities {
-        match self {
-            Self::Yc3121 => DeviceCapabilities {
-                key_remapping: true,
-                macros: true,
-                lighting_readback: true,
-            },
-            Self::SemitekGk6x | Self::LogitechG513 => DeviceCapabilities {
-                key_remapping: false,
-                macros: false,
-                lighting_readback: false,
-            },
-        }
+    pub fn capabilities(self) -> DeviceCapabilities {
+        self.driver().capabilities()
     }
 
     pub fn require_key_remapping(self) -> Result<()> {
