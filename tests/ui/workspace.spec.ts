@@ -24,6 +24,12 @@ for(const width of [1060,1180,1440]) {
         const canvas=await page.locator('.keyboard-card').boundingBox();
         const inspector=await page.locator('.console-editor > .panel').boundingBox();
         expect(inspector!.x).toBeGreaterThanOrEqual(canvas!.x+canvas!.width-1);
+        // Every inspector row uses the full column, matching the action buttons.
+        const actions=await page.locator('.compact-panel .panel-actions .button.primary').boundingBox();
+        for(const selector of ['#effect','.quick-effects .effect-chip >> nth=0']) {
+          const box=await page.locator(selector).boundingBox();
+          expect(Math.abs(box!.width-actions!.width)).toBeLessThanOrEqual(2);
+        }
       }
       await page.screenshot({path:info.outputPath(`${model}-${width}.png`),animations:'disabled'});
       await page.getByTitle(model==='x85-pro'?'Switch keyboard':'Switch device').click();
